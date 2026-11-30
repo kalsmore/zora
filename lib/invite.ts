@@ -1,32 +1,73 @@
+
 import { siteUrl } from './site'
 import { logErr } from './redact'
 
 const env = process.env
 
-// Our own mailer: Resend (verified domain) if set, else Microsoft 365. Sign-up needs one; password reset falls back to Supabase's email without it.
-export function mailVia(e: Record<string, string | undefined>): 'resend' | 'microsoft' | null {
+// Select the configured email provider.
+export function mailVia(
+  e: Record<string, string | undefined>,
+): 'resend' | 'microsoft' | null {
   if (e.RESEND_API_KEY && e.EMAIL_FROM) return 'resend'
-  if (e.MS_TENANT_ID && e.MS_CLIENT_ID && e.MS_CLIENT_SECRET && e.OWNER_MAILBOX) return 'microsoft'
+
+  if (
+    e.MS_TENANT_ID &&
+    e.MS_CLIENT_ID &&
+    e.MS_CLIENT_SECRET &&
+    e.OWNER_MAILBOX
+  ) {
+    return 'microsoft'
+  }
+
   return null
 }
+
 export const mailReady = () => mailVia(env) !== null
 
-async function sendResendEmail(to: string, subject: string, text: string): Promise<boolean> {
+// Send email through Resend.
+async function sendResendEmail(
+  to: string,
+  subject: string,
+  text: string,
+): Promise<boolean> {
   try {
+    if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+      console.error('Resend configuration is incomplete')
+      return false
+    }
+
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, text }),
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: env.EMAIL_FROM,
+        to: [to],
+        subject,
+        text,
+        ...(env.EMAIL_REPLY_TO
+          ? { reply_to: env.EMAIL_REPLY_TO }
+          : {}),
+      }),
       signal: AbortSignal.timeout(20000),
     })
-    if (!r.ok) console.error('Resend email failed:', r.status)
-    return r.ok
+
+    if (!r.ok) {
+      const errorBody = await r.text()
+      console.error('Resend email failed:', r.status, errorBody)
+      return false
+    }
+
+    return true
   } catch (error) {
     logErr('Resend email error', error)
     return false
   }
 }
 
+// Obtain Microsoft Graph access token.
 async function graphToken(): Promise<string> {
   const { MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET } = env
 
@@ -38,7 +79,9 @@ async function graphToken(): Promise<string> {
     `https://login.microsoftonline.com/${MS_TENANT_ID}/oauth2/v2.0/token`,
     {
       method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+      },
       body: new URLSearchParams({
         grant_type: 'client_credentials',
         client_id: MS_CLIENT_ID,
@@ -50,7 +93,9 @@ async function graphToken(): Promise<string> {
   )
 
   if (!response.ok) {
-    throw new Error(`Microsoft token request failed: HTTP ${response.status}`)
+    throw new Error(
+      `Microsoft token request failed: HTTP ${response.status}`,
+    )
   }
 
   const data = await response.json()
@@ -62,18 +107,21 @@ async function graphToken(): Promise<string> {
   return data.access_token as string
 }
 
-// Links always use the configured address (APP_URL), never the request's Host header. `base` is passed in when the
-// email is sent after the reply (next/server after()), where the request is already gone.
+// Always use the configured application URL for email links.
 async function appUrl(path: string, base?: string): Promise<string> {
   return `${base ?? (await siteUrl())}${path}`
 }
 
+// Send email using the configured provider.
 async function sendMicrosoftEmail(
   email: string,
   subject: string,
   message: string,
 ): Promise<boolean> {
-  if (mailVia(env) === 'resend') return sendResendEmail(email, subject, message)
+  if (mailVia(env) === 'resend') {
+    return sendResendEmail(email, subject, message)
+  }
+
   try {
     const mailbox = env.OWNER_MAILBOX
 
@@ -82,6 +130,7 @@ async function sendMicrosoftEmail(
     }
 
     const token = await graphToken()
+
     const response = await fetch(
       `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mailbox)}/sendMail`,
       {
@@ -100,6 +149,17 @@ async function sendMicrosoftEmail(
             toRecipients: [
               { emailAddress: { address: email } },
             ],
+            ...(env.EMAIL_REPLY_TO
+              ? {
+                  replyTo: [
+                    {
+                      emailAddress: {
+                        address: env.EMAIL_REPLY_TO,
+                      },
+                    },
+                  ],
+                }
+              : {}),
           },
           saveToSentItems: true,
         }),
@@ -108,7 +168,12 @@ async function sendMicrosoftEmail(
     )
 
     if (!response.ok) {
-      console.error('Microsoft Graph email failed:', response.status)
+      const errorBody = await response.text()
+      console.error(
+        'Microsoft Graph email failed:',
+        response.status,
+        errorBody,
+      )
       return false
     }
 
@@ -119,7 +184,7 @@ async function sendMicrosoftEmail(
   }
 }
 
-// Sends an invitation email.
+// Send an invitation email.
 export async function sendInvite(
   email: string,
   name: string,
@@ -147,8 +212,7 @@ If you were not expecting this, you can ignore this email.`,
   }
 }
 
-// Sends the Supabase email verification link, or a password-reset link.
-// Reset links open a page with a button (not an instant sign-in), so mail scanners that open links cannot use them up.
+// Send Supabase verification or password recovery email.
 export async function sendVerify(
   email: string,
   hashed: string,
@@ -159,7 +223,11 @@ export async function sendVerify(
     if (!hashed) return false
 
     if (type === 'recovery') {
-      const url = await appUrl(`/auth/reset?token_hash=${encodeURIComponent(hashed)}`, base)
+      const url = await appUrl(
+        `/auth/reset?token_hash=${encodeURIComponent(hashed)}`,
+        base,
+      )
+
       return await sendMicrosoftEmail(
         email,
         'Reset your ZovaVera password',
@@ -198,9 +266,11 @@ The link works once and expires soon. If you did not request this, ignore this e
   }
 }
 
-// Someone tried to create an agency with an address that already has an account. Telling them by email (not on screen)
-// means the sign-up page never reveals which addresses exist.
-export async function sendNotice(email: string, base: string): Promise<boolean> {
+// Notify an existing account holder without exposing account existence.
+export async function sendNotice(
+  email: string,
+  base: string,
+): Promise<boolean> {
   return sendMicrosoftEmail(
     email,
     'Your ZovaVera account',
@@ -213,7 +283,11 @@ If this was not you, ignore this email. Nothing was changed.`,
   )
 }
 
-// Plain-text email through the same Microsoft 365 mailbox (e-signature requests and receipts).
-export async function sendMail(to: string, subject: string, text: string): Promise<boolean> {
+// Send general emails, including e-signature requests and receipts.
+export async function sendMail(
+  to: string,
+  subject: string,
+  text: string,
+): Promise<boolean> {
   return sendMicrosoftEmail(to, subject, text)
 }
