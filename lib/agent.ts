@@ -274,15 +274,13 @@ export async function polishEmail(instruction: string): Promise<string> {
   return instruction
 }
 
-// Plain-language summary. Counts only, no names: safe for any provider. Falls back to a fixed sentence.
+// Plain-language header for the AI agent page. Built from counts, not by the AI: it is shown on every page view,
+// and an AI call there added up to 45 seconds to the page and an uncapped cost per view for one reworded sentence.
 export async function agentSummary(pending: number, kinds: Record<string, number>): Promise<string> {
-  const plain = pending ? `${pending} suggestion${pending > 1 ? 's' : ''} waiting for you: ${kinds.reassign_shift ?? 0} coverage, ${kinds.remind_note ?? 0} missing notes, ${kinds.remind_credential ?? 0} credential reminders.` : 'All clear. The agent has nothing waiting for you.'
-  try {
-    const prompt = `You are a home care agency's assistant. In one friendly sentence under 30 words, tell the owner this: ${plain} Do not invent facts.`
-    const r = await ai(prompt, prompt)
-    const t = r?.text?.trim()
-    return t && t.length < 300 && !/https?:|@/.test(t) ? t : plain
-  } catch { return plain }
+  if (!pending) return 'All clear. Nothing is waiting for you.'
+  const parts = [[kinds.reassign_shift, 'visit to cover', 'visits to cover'], [kinds.remind_note, 'missing note', 'missing notes'], [kinds.remind_credential, 'credential reminder', 'credential reminders']]
+    .filter(([n]) => Number(n) > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`)
+  return `${pending} suggestion${pending > 1 ? 's are' : ' is'} waiting for you${parts.length ? `, including ${parts.join(', ')}` : ''}.`
 }
 
 

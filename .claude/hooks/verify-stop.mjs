@@ -27,9 +27,11 @@ const hasSqlChanges = changed.some((f) => f.startsWith("supabase/") && f.endsWit
 if (!hasCodeChanges && !hasSqlChanges) process.exit(0);
 
 function runGate(label, cmd, args) {
-  const res = spawnSync(cmd, args, { encoding: "utf8" });
+  // Windows: npx/npm are .cmd files, which spawnSync finds only through a shell (otherwise ENOENT and a blank failure).
+  const win = process.platform === "win32"; // args are fixed literals below, never user input
+  const res = win ? spawnSync([cmd, ...args].join(" "), { encoding: "utf8", shell: true }) : spawnSync(cmd, args, { encoding: "utf8" });
   if (res.status !== 0) {
-    const output = `${res.stdout ?? ""}\n${res.stderr ?? ""}`.trim().split("\n").slice(-35).join("\n");
+    const output = `${res.error ? `could not start ${cmd}: ${res.error.message}\n` : ""}${res.stdout ?? ""}\n${res.stderr ?? ""}`.trim().split("\n").slice(-35).join("\n");
     process.stderr.write(`GATE FAILED [${label}]. Fix before finishing:\n${output}\n`);
     process.exit(2);
   }

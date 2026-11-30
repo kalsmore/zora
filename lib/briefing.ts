@@ -7,6 +7,7 @@ import { text } from './sms'
 import { acceptable, clean, callLimit } from './guard'
 import { logErr } from './redact'
 import { aiKilled } from './aikill'
+import { aiModel, textOf, post } from './aiswitch'
 
 const env = process.env
 
@@ -42,17 +43,17 @@ export async function ai(prompt: string, safe: string, o: { deidentified?: boole
   // OpenRouter and Gemini have no HIPAA BAA. With real data (not demo) they stay off until the owner accepts that in AI_NO_BAA_OK=1.
   const blocked = !o.deidentified && env.DEMO_MODE !== '1' && env.AI_NO_BAA_OK !== '1'
   if (env.AI_PROVIDER === 'gemini' && env.GEMINI_API_KEY && !blocked) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.AI_MODEL ?? 'gemini-2.5-flash'}:generateContent`, {
+    const r = await post(`https://generativelanguage.googleapis.com/v1beta/models/${env.AI_MODEL ?? 'gemini-2.5-flash'}:generateContent`, {
       signal: AbortSignal.timeout(45000), method: 'POST', headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: safe }] }], generationConfig: { maxOutputTokens: 3000, temperature: 0.4 } }),
     })
     if (!r.ok) throw new Error(`gemini ${r.status}`)
     const j = await r.json()
-    return { text: j.candidates?.[0]?.content?.parts?.[0]?.text ?? null, inTok: j.usageMetadata?.promptTokenCount, outTok: j.usageMetadata?.candidatesTokenCount }
+    return { text: ((j.candidates?.[0]?.content?.parts ?? []) as any[]).map((p) => p?.text ?? '').join('').trim() || null, inTok: j.usageMetadata?.promptTokenCount, outTok: j.usageMetadata?.candidatesTokenCount }
   }
   const own = ({ gemini: env.GEMINI_API_KEY, anthropic: env.ANTHROPIC_API_KEY && env.AI_ENABLED === '1', azure: env.AZURE_OPENAI_KEY } as Record<string, unknown>)[env.AI_PROVIDER ?? '']
   if (env.OPENROUTER_API_KEY && (env.AI_PROVIDER === 'openrouter' || !own) && !blocked) { // OpenRouter also covers a provider that is named but not set up
-    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const r = await post('https://openrouter.ai/api/v1/chat/completions', {
       signal: AbortSignal.timeout(45000), method: 'POST', headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({ model: env.OPENROUTER_MODEL ?? 'google/gemini-2.5-flash', max_tokens: 4000, reasoning: { effort: 'low' }, messages: [{ role: 'user', content: safe }] }),
     })
@@ -61,17 +62,17 @@ export async function ai(prompt: string, safe: string, o: { deidentified?: boole
     return { text: j.choices?.[0]?.message?.content ?? null, inTok: j.usage?.prompt_tokens, outTok: j.usage?.completion_tokens }
   }
   if (env.AI_PROVIDER === 'anthropic' && env.ANTHROPIC_API_KEY && env.AI_ENABLED === '1') {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    const r = await post('https://api.anthropic.com/v1/messages', {
       signal: AbortSignal.timeout(45000), method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.AI_MODEL ?? 'claude-sonnet-5-5', max_tokens: 3000, messages: [{ role: 'user', content: prompt }] }),
+      body: JSON.stringify({ model: aiModel(), max_tokens: 3000, messages: [{ role: 'user', content: prompt }] }),
     })
     if (!r.ok) throw new Error(`anthropic ${r.status}`)
     const j = await r.json()
-    return { text: j.content?.[0]?.text ?? null, inTok: j.usage?.input_tokens, outTok: j.usage?.output_tokens }
+    return { text: textOf(j), inTok: j.usage?.input_tokens, outTok: j.usage?.output_tokens }
   }
   if (env.AI_PROVIDER === 'azure' && env.AZURE_OPENAI_KEY) {
-    const r = await fetch(`${env.AZURE_OPENAI_ENDPOINT}/openai/deployments/${env.AZURE_OPENAI_DEPLOYMENT}/chat/completions?api-version=2024-10-21`, {
+    const r = await post(`${env.AZURE_OPENAI_ENDPOINT}/openai/deployments/${env.AZURE_OPENAI_DEPLOYMENT}/chat/completions?api-version=2024-10-21`, {
       signal: AbortSignal.timeout(45000), method: 'POST', headers: { 'api-key': env.AZURE_OPENAI_KEY, 'content-type': 'application/json' },
       body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], max_tokens: 3000 }),
     })
