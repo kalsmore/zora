@@ -32,7 +32,7 @@ Every variable the code reads (kept complete by `lib/backend.test.ts`). Set them
 | `RESEND_API_KEY` | *Secret.* Resend key with sending access. |
 | `EMAIL_FROM` | The Client's sender, e.g. `Agency Name <alerts@agency-domain>` (domain verified in Resend). No email is sent through Resend without it. |
 | `OWNER_EMAIL` | Owner's address for alerts if the Settings value is empty. |
-
+| `EMAIL_REPLY_TO` | Optional. Email address that receives replies to outgoing messages. |
 ## Billing (Stripe, self-serve agencies)
 
 | Variable | Purpose |
