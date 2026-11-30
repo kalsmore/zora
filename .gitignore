@@ -1,0 +1,15 @@
+node_modules
+.next
+.env*
+!.env.example
+*.tsbuildinfo
+.vercel
+*.pem
+*.key
+supabase/.temp/
+supabase/.branches/
+*.dump
+/coverage
+.claude/settings.local.json
+wave*_*.txt
+.DS_Store

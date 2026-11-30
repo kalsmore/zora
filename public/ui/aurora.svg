@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <!-- ZovaVera app backdrop: soft light fields over a faint technical grid. Original artwork, no external assets. -->
+  <defs>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="90"/></filter>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#2b2f6e" stroke-opacity=".05" stroke-width="1"/></pattern>
+    <radialGradient id="fade" cx="50%" cy="0%" r="85%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <mask id="m"><rect width="1600" height="1000" fill="url(#fade)"/></mask>
+  </defs>
+  <rect width="1600" height="1000" fill="#f4f5fc"/>
+  <g filter="url(#soft)">
+    <ellipse cx="180" cy="80" rx="420" ry="260" fill="#3fd2ae" fill-opacity=".22"/>
+    <ellipse cx="1420" cy="140" rx="460" ry="280" fill="#7771c8" fill-opacity=".18"/>
+    <ellipse cx="900" cy="-40" rx="360" ry="200" fill="#b9e4e3" fill-opacity=".55"/>
+    <ellipse cx="1300" cy="900" rx="420" ry="220" fill="#3fd2ae" fill-opacity=".10"/>
+  </g>
+  <rect width="1600" height="1000" fill="url(#grid)" mask="url(#m)"/>
+  <g fill="none" stroke="#2b2f6e" stroke-opacity=".07" stroke-width="1.2" mask="url(#m)">
+    <path d="M120 300 340 190 610 260 860 150 1120 230 1380 120 1560 210"/>
+    <path d="M340 190 420 40M860 150 900 20M1380 120 1440 10"/>
+  </g>
+  <g fill="#3fd2ae" fill-opacity=".35" mask="url(#m)"><circle cx="340" cy="190" r="4"/><circle cx="610" cy="260" r="3"/><circle cx="860" cy="150" r="4"/><circle cx="1120" cy="230" r="3"/><circle cx="1380" cy="120" r="4"/></g>
+</svg>

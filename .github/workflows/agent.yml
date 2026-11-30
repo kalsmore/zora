@@ -1,0 +1,12 @@
+# Runs the AI agent every 15 minutes (Vercel Hobby cron is daily only). Needs repo secrets APP_URL and CRON_SECRET.
+name: agent
+on:
+  schedule: [{ cron: '*/15 * * * *' }]
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          code=$(curl -s -o out.txt -w '%{http_code}' -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_URL }}/api/agent")
+          cat out.txt; echo; test "$code" = 200

@@ -1,0 +1,51 @@
+/* E-signatures: document viewer, field overlays, sender editor, signer page. Uses the app's theme variables. */
+.pill.warn { color: #8a5a00; border-color: #f1d9a6; background: #fff8e8; }
+.pill.bad { color: var(--bad); border-color: #f2c4c4; background: #fff4f4; }
+.pill.mute { color: var(--ink-3); }
+.es-btn { display: inline-flex; align-items: center; min-height: 42px; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: .92rem; text-decoration: none; background: var(--accent); color: #fff; border: 1px solid transparent; }
+.es-btn.ghost { background: var(--surface); color: var(--ink); border-color: var(--line); }
+
+.es-pages { display: flex; flex-direction: column; gap: 14px; }
+.es-page { position: relative; width: 100%; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; touch-action: pan-y; }
+.es-page canvas { display: block; width: 100%; height: 100%; }
+.es-layer { position: absolute; inset: 0; }
+.es-pageno { position: absolute; right: 8px; bottom: 6px; font-size: .72rem; color: var(--ink-3); background: #ffffffcc; padding: 1px 6px; border-radius: 6px; }
+
+.es-field { position: absolute; display: flex; align-items: center; justify-content: center; border: 2px dashed; border-radius: 4px; font-size: clamp(9px, 1.4vw, 13px); font-weight: 650; color: var(--ink); overflow: hidden; touch-action: none; user-select: none; cursor: grab; padding: 0; min-height: 0; }
+.es-field span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; pointer-events: none; }
+.es-field > button { position: absolute; top: -1px; right: -1px; min-height: 0; width: 20px; height: 20px; padding: 0; font-size: 14px; line-height: 1; border-radius: 0 3px 0 6px; background: var(--ink); }
+.es-field.other { border: 1px dashed var(--line-2); background: #00000008; cursor: default; }
+button.es-field.mine { background: #fff7d6; border-color: #d99a00; color: #7a5200; cursor: pointer; transform: none; }
+button.es-field.mine.done { background: transparent; border-style: solid; border-color: #9cc9ad; }
+.es-field img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.es-val { font-weight: 500; color: #0b1a3a; }
+
+.es-editor { display: grid; grid-template-columns: minmax(260px, 320px) 1fr; gap: 16px; align-items: start; }
+.es-tools { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+.es-tools h2 { font-size: 1rem; margin: 0; }
+.es-signer { border-left: 4px solid; padding: 8px 10px; border-radius: 6px; background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
+.es-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.es-kinds button { min-height: 36px; padding: 6px 10px; font-size: .85rem; }
+.es-doc.placing .es-page { cursor: crosshair; }
+.es-ua { max-width: 260px; font-size: .78rem; color: var(--ink-3); word-break: break-word; }
+
+.es-public { max-width: 920px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: var(--bg); min-height: 100vh; }
+.es-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+.es-card h1 { font-size: 1.35rem; margin: 0; }
+.es-message { white-space: pre-wrap; background: var(--surface-2); padding: 10px 12px; border-radius: 8px; }
+.es-signer-view { display: flex; flex-direction: column; gap: 14px; }
+.es-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); font-weight: 650; }
+.es-finish { position: sticky; bottom: 0; }
+
+.es-modal { position: fixed; inset: 0; z-index: 50; background: #0b1a3a66; display: flex; align-items: flex-end; justify-content: center; padding: 0; }
+.es-sheet { width: 100%; max-width: 640px; background: var(--surface); border-radius: 14px 14px 0 0; padding: 18px; max-height: 92vh; overflow: auto; }
+.es-sheet h2 { margin: 0; font-size: 1.15rem; }
+.es-pad { width: 100%; aspect-ratio: 3 / 1; background: #fff; border: 1px solid var(--line-2); border-radius: 8px; touch-action: none; background-image: linear-gradient(to top, transparent 24%, var(--line) 24%, var(--line) calc(24% + 1px), transparent calc(24% + 1px)); }
+
+@media (min-width: 700px) { .es-modal { align-items: center; padding: 16px; } .es-sheet { border-radius: 14px; } }
+@media (max-width: 860px) { .es-editor { grid-template-columns: 1fr; } .es-tools { position: static; max-height: none; } }
+
+/* Checked in the browser at 375 px: the app's full-width input style stretched these. */
+.es-signer label { flex-direction: row; align-items: center; }
+.es-signer input[type=radio], .es-finish input[type=checkbox] { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; margin: 2px 0 0; accent-color: var(--accent); }
+.es-field .es-val { font-size: clamp(7px, 1.9vw, 13px); text-overflow: clip; }
