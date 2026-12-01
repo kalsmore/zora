@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { me, mine } from '@/lib/db'
 import { chicagoToISO, fmt } from '@/lib/readiness'
 import { TYPES, saveFiles } from '@/lib/tlog'
+import { back } from '@/lib/act'
 
 export const metadata = { title: 'New Zova-Log' }
 
@@ -10,18 +11,18 @@ async function submit(fd: FormData) {
   'use server'
   const { sb, me: m } = await me()
   const entry = String(fd.get('entry') ?? '')
-  const back = entry ? `/tlogs/new?entry=${entry}&error=` : '/tlogs/new?error='
+  const retry = entry ? `/tlogs/new?entry=${encodeURIComponent(entry)}&error=` : '/tlogs/new?error='
   const types = fd.getAll('types').map(String).filter((t) => TYPES.includes(t))
   const summary = String(fd.get('summary') ?? '').trim()
-  if (!types.length || !summary) redirect(`${back}1`)
+  if (!types.length || !summary) redirect(`${retry}1`)
   const up = await saveFiles(sb, m.id, fd)
-  if ('error' in up) redirect(`${back}${up.error}`)
+  if ('error' in up) redirect(`${retry}${up.error}`)
   const files = up.files
   const reported = String(fd.get('reported_on') ?? '')
   let client_id = String(fd.get('client_id'))
   if (entry) { // written right after a visit: the visit decides the client
     const { data: v } = await sb.from('time_entries').select('client_id').eq('id', entry).maybeSingle()
-    if (!v) redirect(`${back}1`)
+    if (!v) redirect(`${retry}1`)
     client_id = v.client_id
   }
   const { data, error } = await sb.from('tlogs').insert({
@@ -31,14 +32,16 @@ async function submit(fd: FormData) {
     reporter: String(fd.get('reporter') ?? '').trim() || null,
     reported_on: reported ? chicagoToISO(reported) : null,
   }).select('id').single()
-  if (error || !data) redirect(`${back}1`)
+  if (error || !data) redirect(`${retry}save`)
   // The visit counts as documented: the dashboard, reminders and the AI all look for this row.
-  if (entry) await sb.from('service_notes').insert({ time_entry_id: entry, staff_id: m.id, tasks_done: summary, note: String(fd.get('description') ?? '').trim() || summary })
+  let noted = true
+  if (entry) { const r = await sb.from('service_notes').insert({ time_entry_id: entry, staff_id: m.id, tasks_done: summary, note: String(fd.get('description') ?? '').trim() || summary }); noted = !r.error || r.error.code === '23505' } // 23505: the visit already had its note
   if (String(fd.get('level')) === 'High') await alertHighTlog(await mine())
+  if (!noted) back(`/tlogs/${data.id}`, 'The Zova-Log was saved, but the visit is still marked as missing its note. Tell the office so they can fix it.')
   redirect(`/tlogs/${data.id}`)
 }
 
-const ERR: Record<string, string> = { '1': 'Pick at least one Type and write a Summary.', size: 'Each file must be under 25 MB.', upload: 'A file could not be uploaded. Try again.' }
+const ERR: Record<string, string> = { '1': 'Pick at least one Type and write a Summary.', size: 'Each file must be under 25 MB.', upload: 'A file could not be uploaded. Try again.', save: 'The Zova-Log was NOT saved. Check the details and try again.' }
 
 export default async function NewTlog({ searchParams }: { searchParams: Promise<{ error?: string; client?: string; entry?: string }> }) {
   const q = await searchParams

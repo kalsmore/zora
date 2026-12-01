@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { LifeBuoy, Plus } from 'lucide-react'
 import { me, isManager, mine } from '@/lib/db'
 import { fl, unfl } from '@/lib/flash'
+import { must, wrote, CLASH } from '@/lib/act'
 import { chicagoToISO } from '@/lib/readiness'
 import { notifyAssigned } from '@/lib/agent'
 import { dkey, dlabel, tm, entriesFor, visitState } from '@/lib/ops'
@@ -30,7 +31,7 @@ async function add(fd: FormData) {
   if (Date.parse(ends) <= Date.parse(starts)) back('The end must be after the start.')
   if (staff) { const e = await ok(sb, staff, starts, ends); if (e) back(e) }
   const { data, error } = await sb.from('shifts').insert({ client_id: v('client_id'), staff_id: staff, starts_at: starts, ends_at: ends }).select('id').single()
-  if (error || !data) back('The visit could not be added.')
+  if (error || !data) back(error?.code === '23P01' ? CLASH['23P01'] : 'The visit could not be added.')
   if (staff) await notifyAssigned((await mine()), data!.id, staff)
   revalidatePath('/coverage'); back(undefined, staff ? 'Visit added and the caregiver was told. It is listed under Upcoming visits.' : 'Open shift added. It is listed under Needs a caregiver, and the AI will offer a free caregiver on its next check.')
 }
@@ -42,10 +43,10 @@ async function assign(fd: FormData) {
   const { data: s } = await sb.from('shifts').select('starts_at,ends_at,staff_id').eq('id', id).single()
   if (!s) back('That visit no longer exists.')
   const e = await ok(sb, staff, s!.starts_at, s!.ends_at, id); if (e) back(e)
-  await sb.from('shifts').update({ staff_id: staff }).eq('id', id)
-  await (await mine()).from('undo_log').insert({ kind: 'shift_reassigned', shift_id: id, data: { from: s!.staff_id, to: staff } })
+  must(await sb.from('shifts').update({ staff_id: staff }).eq('id', id).select('id'), '/coverage', 'The caregiver was not assigned. Nothing was changed.', { rows: true, codes: CLASH })
+  const undoable = wrote(await (await mine()).from('undo_log').insert({ kind: 'shift_reassigned', shift_id: id, data: { from: s!.staff_id, to: staff } }))
   await notifyAssigned((await mine()), id, staff)
-  revalidatePath('/coverage'); back(undefined, 'Caregiver assigned and told. The visit moved to Upcoming visits.')
+  revalidatePath('/coverage'); back(undefined, `Caregiver assigned and told. The visit moved to Upcoming visits.${undoable ? '' : ' (This change could not be added to Recently changed, so it cannot be undone there.)'}`)
 }
 
 async function edit(fd: FormData) {
@@ -55,7 +56,7 @@ async function edit(fd: FormData) {
   if (Date.parse(ends) <= Date.parse(starts)) back('The end must be after the start.')
   const { data: s } = await sb.from('shifts').select('staff_id').eq('id', id).single()
   if (s?.staff_id) { const e = await ok(sb, s.staff_id, starts, ends, id); if (e) back(e) }
-  await sb.from('shifts').update({ starts_at: starts, ends_at: ends }).eq('id', id)
+  must(await sb.from('shifts').update({ starts_at: starts, ends_at: ends }).eq('id', id).select('id'), '/coverage', 'The visit times were not changed.', { rows: true, codes: CLASH })
   revalidatePath('/coverage'); back(undefined, 'Visit times updated.')
 }
 
@@ -66,8 +67,10 @@ async function remove(fd: FormData) {
   const { data: used } = await sb.from('time_entries').select('id').eq('shift_id', id).limit(1)
   if (used?.length) back('Someone already clocked in for this visit, so it cannot be deleted.')
   const { data: row } = await sb.from('shifts').select('id,client_id,staff_id,starts_at,ends_at').eq('id', id).maybeSingle()
-  if (row) await (await mine()).from('undo_log').insert({ kind: 'shift_deleted', shift_id: id, data: row })
-  await sb.from('shifts').delete().eq('id', id)
+  if (!row) back('That visit no longer exists.')
+  // The undo copy is saved first: a visit is never deleted without a way to bring it back.
+  must(await (await mine()).from('undo_log').insert({ kind: 'shift_deleted', shift_id: id, data: row }), '/coverage', 'The visit was not deleted. Try again.')
+  must(await sb.from('shifts').delete().eq('id', id).select('id'), '/coverage', 'The visit was not deleted. Someone may have clocked in for it.', { rows: true })
   revalidatePath('/coverage'); back(undefined, 'Visit deleted. You can undo this under Recently changed.')
 }
 
@@ -89,10 +92,12 @@ async function undo(fd: FormData) {
     if (!s) back('That visit no longer exists.')
     if (s!.staff_id !== d.to) back('The visit has changed again since, so this cannot be undone.')
     const free = d.from && !(await ok(sb, d.from, s!.starts_at, s!.ends_at, u!.shift_id))
-    await a.from('shifts').update({ staff_id: free ? d.from : null }).eq('id', u!.shift_id)
+    // Only if it still belongs to the person it was given to (another manager may have moved it meanwhile).
+    must(await a.from('shifts').update({ staff_id: free ? d.from : null }).eq('id', u!.shift_id).eq('staff_id', d.to).select('id'), '/coverage', 'The visit has changed again since, so this cannot be undone.', { rows: true })
     if (free) await notifyAssigned(a, u!.shift_id, d.from)
   }
-  await a.from('undo_log').update({ done_at: new Date().toISOString() }).eq('id', u!.id)
+  // Marked done only once; a second click (or a second manager) cannot apply the same undo twice.
+  must(await a.from('undo_log').update({ done_at: new Date().toISOString() }).eq('id', u!.id).is('done_at', null).select('id'), '/coverage', 'Undone, but it may still be listed under Recently changed.', { rows: true })
   revalidatePath('/coverage'); back(undefined, 'Undone.')
 }
 

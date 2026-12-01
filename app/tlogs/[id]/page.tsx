@@ -3,22 +3,27 @@ import { Status, BackLink } from '@/components/ui'
 import { redirect } from 'next/navigation'
 import { me } from '@/lib/db'
 import { fmt } from '@/lib/readiness'
+import { must, back } from '@/lib/act'
+import { Flash } from '@/components/Flash'
 
 export const metadata = { title: 'Zova-Log' }
 
 async function review(fd: FormData) {
   'use server'
   const { sb, me: m } = await me()
-  if (m.role !== 'rn' && m.role !== 'owner') return
-  const id = String(fd.get('id'))
-  await sb.from('tlogs').update({ reviewed_by: m.id, reviewed_at: new Date().toISOString(), review_comment: String(fd.get('comment') ?? '').trim() || null }).eq('id', id)
+  const id = String(fd.get('id')), path = `/tlogs/${encodeURIComponent(id)}`
+  if (m.role !== 'rn' && m.role !== 'owner') back(path, 'Only an RN or the owner can sign off a Zova-Log.')
+  // Signed off once: a second click, or a second RN at the same time, cannot replace the first reviewer, time or comment.
+  must(await sb.from('tlogs').update({ reviewed_by: m.id, reviewed_at: new Date().toISOString(), review_comment: String(fd.get('comment') ?? '').trim().slice(0, 2000) || null }).eq('id', id).is('reviewed_at', null).select('time_entry_id'),
+    path, 'The review was not saved. It may already have been signed off; refresh to see who reviewed it.', { rows: true })
   const { data: t } = await sb.from('tlogs').select('time_entry_id').eq('id', id).maybeSingle()
-  if (t?.time_entry_id) await sb.from('service_notes').update({ rn_reviewed_by: m.id, rn_reviewed_at: new Date().toISOString() }).eq('time_entry_id', t.time_entry_id)
-  revalidatePath(`/tlogs/${id}`)
+  if (t?.time_entry_id) must(await sb.from('service_notes').update({ rn_reviewed_by: m.id, rn_reviewed_at: new Date().toISOString() }).eq('time_entry_id', t.time_entry_id).is('rn_reviewed_at', null),
+    path, 'The Zova-Log is signed off, but its visit note was not marked reviewed. Open the note and sign it off there.')
+  revalidatePath(path); back(path, undefined, 'Signed off.')
 }
 
-export default async function Tlog({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+export default async function Tlog({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; ok?: string }> }) {
+  const { id } = await params, sp = await searchParams
   const { sb, me: m } = await me()
   const { data: t } = await sb.from('tlogs').select('*, clients(full_name), author:staff!entered_by(full_name,role), reviewer:staff!reviewed_by(full_name)').eq('id', id).maybeSingle()
   if (!t) redirect('/tlogs')
@@ -31,6 +36,7 @@ export default async function Tlog({ params }: { params: Promise<{ id: string }>
   return (
     <>
     <BackLink href="/tlogs" label="All Zova-Logs" />
+    <Flash q={sp} />
     <section className="card tlog">
       <h1>Zova-Log</h1>
       <div className="form-grid">
