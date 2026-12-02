@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { fl, unfl } from '@/lib/flash'
 import { Home, CalendarDays, MessageSquare, MoreHorizontal, TriangleAlert, CheckCircle2 } from 'lucide-react'
 import { me, isManager, mine } from '@/lib/db'
 import { WeekStrip, Updates } from '@/components/HomeCards'
@@ -23,14 +25,18 @@ async function sign(fd: FormData) {
   'use server'
   const { sb, me: m } = await me()
   if (isManager(m)) return
-  await sb.rpc('sign_requirement', { rid: String(fd.get('id') ?? '') })
+  const rid = String(fd.get('id') ?? '')
+  const { error } = await sb.rpc('sign_requirement', { rid })
+  // The database signs nothing it should not (someone else's item, wrong kind), so check it really saved.
+  const { data: r } = error ? { data: null } : await sb.from('requirements').select('completed_on').eq('id', rid).maybeSingle()
   revalidatePath('/field')
+  redirect(`/field?msg=${fl(!error && !!r?.completed_on && r.completed_on >= day(new Date()) ? 'Signed. Thank you.' : 'That item was not signed. Try again, or message the office.')}`)
 }
 
 const TABS = [['today', 'Today', Home], ['schedule', 'Schedule', CalendarDays], ['messages', 'Messages', MessageSquare], ['more', 'More', MoreHorizontal]] as const
 
-export default async function Field({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const want = (await searchParams).tab
+export default async function Field({ searchParams }: { searchParams: Promise<{ tab?: string; msg?: string }> }) {
+  const sp = await searchParams, want = sp.tab, flash = unfl(sp.msg)
   const tab = TABS.find((t) => t[0] === want)?.[0] ?? 'today'
   const { sb, me: m } = await me()
   const preview = isManager(m)
@@ -70,6 +76,7 @@ export default async function Field({ searchParams }: { searchParams: Promise<{ 
       <header className="fld-top"><span className="fld-brand"><img className="brand-mark" src="/brand/zovavera-rounded-512.png" alt="" width={28} height={28} />ZovaVera</span>
         <span className="fld-user"><span className="avatar" aria-hidden>{initials(who.name)}</span><span>{who.name}<small>{who.role}</small></span></span></header>
       <main className="fld-main">
+        {flash && <p role="status" className="status green lg">{flash}</p>}
         {tab === 'today' && (next ? <>
           <section className="fld-hero"><small>{dlabel(dkey(next.starts_at))} · {tm(next.starts_at)}–{tm(next.ends_at)}</small><h1>{client?.full_name}</h1><p>{client?.service_type ?? 'Visit'}</p></section>
           <div className="fld-steps">{steps.map(([t, s, d]) => <div key={t} className="fld-step"><b>{t}</b><span className={s === 'Next' || s === 'In progress' ? 'now' : s === 'Done' ? 'done' : ''}>{s}</span><small>{d}</small></div>)}</div>
