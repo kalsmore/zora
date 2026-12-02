@@ -16,6 +16,15 @@ async function send(fd: FormData) {
   revalidatePath('/field')
 }
 
+// Read & sign an assigned policy or signature item. The database only lets you sign your own items.
+async function sign(fd: FormData) {
+  'use server'
+  const { sb, me: m } = await me()
+  if (isManager(m)) return
+  await sb.rpc('sign_requirement', { rid: String(fd.get('id') ?? '') })
+  revalidatePath('/field')
+}
+
 const TABS = [['today', 'Today', Home], ['schedule', 'Schedule', CalendarDays], ['messages', 'Messages', MessageSquare], ['more', 'More', MoreHorizontal]] as const
 
 export default async function Field({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -51,6 +60,7 @@ export default async function Field({ searchParams }: { searchParams: Promise<{ 
     ['4. Review my time', out ? 'Available' : 'After clock-out', 'Available once you clock out'],
   ]
   const { data: ups } = tab === 'today' ? await sb.from('announcements').select('id,title,body,created_at').order('created_at', { ascending: false }).limit(3) : { data: [] as any[] }
+  const { data: todo } = tab === 'today' ? await sb.from('requirements').select('id,title,kind,due_on,completed_on').eq('assignee_id', who.id).order('due_on') : { data: [] as any[] }
   const { data: msgs } = tab === 'messages' ? await sb.from('messages').select('id,body,from_office,created_at').eq('staff_id', who.id).order('created_at') : { data: [] as any[] }
   const top = { target: '_top' as const }
   return (
@@ -73,6 +83,12 @@ export default async function Field({ searchParams }: { searchParams: Promise<{ 
             <details><summary>Arrival and contacts</summary><p>{client?.address ?? 'No address on file.'}{client?.phone && <><br />Client phone: {client.phone}</>}</p></details>
           </section></> : <section className="fld-card"><h2>No upcoming visits</h2><p className="muted">Your schedule appears here as soon as the office publishes a shift.</p></section>)}
         {tab === 'today' && <div className="fld-extra"><WeekStrip own href="/field?tab=schedule" shifts={(shifts ?? []).filter((x: any) => Date.parse(x.starts_at) < Date.now() + 7 * 864e5)} /><Updates items={ups ?? []} /></div>}
+        {tab === 'today' && !!todo?.length && <section className="fld-card"><h2>My training &amp; signatures</h2><ul className="rows">
+          {todo.map((r: any) => { const done = !!r.completed_on && !(r.due_on && r.due_on < now.slice(0, 10)); return <li key={r.id}><div className="row"><span className="grow">{r.title}<span className="sub">{done ? `Done ${r.completed_on}` : r.due_on ? `Due ${r.due_on}` : 'No due date'}</span></span>
+            {done ? <span className="pill ok"><CheckCircle2 size={12} aria-hidden /> Done</span>
+              : (r.kind === 'signature' || r.kind === 'policy') && !preview ? <form action={sign}><input type="hidden" name="id" value={r.id} /><button className="sm">Read &amp; sign</button></form>
+              : <span className="pill warn">{r.kind === 'training' ? 'Training due' : 'To do'}</span>}</div></li> })}
+        </ul></section>}
         {tab === 'schedule' && <section className="fld-card"><h2>My schedule</h2>{shifts?.length ? <ul className="rows">{shifts.map((s: any) => { const c: any = Array.isArray(s.clients) ? s.clients[0] : s.clients; return <li key={s.id}><div className="row"><span className="when">{dlabel(dkey(s.starts_at))}<br />{tm(s.starts_at)}</span><span className="grow">{c?.full_name}<span className="sub">{c?.service_type}</span></span></div></li> })}</ul> : <p className="muted">Nothing scheduled.</p>}</section>}
         {tab === 'messages' && <section className="fld-card"><h2>Messages</h2>
           {(msgs ?? []).map((x: any) => <div key={x.id} className={`bubble${x.from_office ? '' : ' me'}`}>{x.body}<small>{x.from_office ? 'Office' : 'You'} · {new Date(x.created_at).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></div>)}

@@ -1,4 +1,4 @@
-// Tailwind v4 runs only where it is imported (app/fernly/fernly.css); every other stylesheet passes through unchanged.
+// Tailwind v4 runs only where a stylesheet imports it; no page does now, so every stylesheet passes through unchanged.
 const config = {
   plugins: {
     "@tailwindcss/postcss": {},

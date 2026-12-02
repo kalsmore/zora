@@ -35,10 +35,18 @@ async function startOnboarding(fd: FormData) {
   'use server'
   await owner()
   const id = String(fd.get('id')), a = (await mine())
-  const { data: have } = await a.from('requirements').select('title').eq('assignee_id', id).eq('binder_id', 32)
+  // This agency's Orientation binder; an agency without one gets it now.
+  let { data: b } = await a.from('binders').select('id').ilike('title', '%orientation%').order('number').limit(1).maybeSingle()
+  if (!b) {
+    const { data: top } = await a.from('binders').select('number').order('number', { ascending: false }).limit(1).maybeSingle()
+    const made = await a.from('binders').insert({ number: (top?.number ?? 0) + 1, title: 'Orientation & Onboarding' }).select('id').single()
+    if (made.error) throw new Error('The Orientation binder could not be created.')
+    b = made.data
+  }
+  const { data: have } = await a.from('requirements').select('title').eq('assignee_id', id) // any binder, so nothing is assigned twice
   const done = new Set((have ?? []).map((r) => r.title)), due = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10)
-  const rows = STEPS.filter(([t]) => !done.has(t)).map(([title, kind]) => ({ binder_id: 32, title, kind, assignee_id: id, due_on: due, label: 'yellow' }))
-  if (rows.length) await a.from('requirements').insert(rows)
+  const rows = STEPS.filter(([t]) => !done.has(t)).map(([title, kind]) => ({ binder_id: b!.id, title, kind, assignee_id: id, due_on: due, label: 'yellow' }))
+  if (rows.length) { const { error } = await a.from('requirements').insert(rows); if (error) throw new Error('The onboarding checklist was not saved.') }
   revalidatePath('/team'); revalidatePath('/credentials')
 }
 

@@ -36,7 +36,7 @@ test('welcome page: hero, photos load, no errors', async ({ page }, info) => {
   expect(errs).toEqual([])
 })
 
-for (const path of ['/', '/schedule', '/people', '/settings', '/esign', '/platform', '/workspace', '/fernly'])
+for (const path of ['/', '/schedule', '/people', '/settings', '/esign', '/platform', '/workspace'])
   test(`signed out: ${path} goes to sign-in`, async ({ page }) => {
     await page.goto(path)
     await expect(page).toHaveURL(/\/start\?mode=signin/)

@@ -7,7 +7,7 @@ import { fl, unfl } from '@/lib/flash'
 export const metadata = { title: 'Authorizations' }
 
 const back = (msg: string) => redirect(`/authorizations?msg=${fl(msg)}`)
-const ISO = /^d{4}-d{2}-d{2}$/
+const ISO = /^\d{4}-\d{2}-\d{2}$/
 
 // Record an authorization from the payer (a new one or a renewal). Managers enter them; the server writes for their own agency.
 async function addAuth(fd: FormData) {
