@@ -5,7 +5,8 @@ import { fl, unfl } from '@/lib/flash'
 import { periodStart, periodEnd, splitHours, hm } from '@/lib/pay'
 import { chicagoDays } from '@/lib/ops'
 import { Status } from '@/components/ui'
-import { saved } from '@/lib/saved'
+import { must } from '@/lib/act'
+import { Flash } from '@/components/Flash'
 
 export const metadata = { title: 'My time' }
 
@@ -28,12 +29,12 @@ async function approve(fd: FormData) {
   'use server'
   const { sb, me: m } = await me()
   if (!isManager(m)) return
-  await saved(sb.from('timesheets').update({ status: 'approved', approved_by: m.id, approved_at: new Date().toISOString() }).eq('id', String(fd.get('id'))).eq('status', 'submitted'), 'timesheets update')
+  must(await sb.from('timesheets').update({ status: 'approved', approved_by: m.id, approved_at: new Date().toISOString() }).eq('id', String(fd.get('id'))).eq('status', 'submitted').select('id'), '/my-time', 'The timesheet was not approved. It may already have been handled.', { rows: true })
   revalidatePath('/my-time')
 }
 
-export default async function MyTime({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  const flash = unfl((await searchParams).msg)
+export default async function MyTime({ searchParams }: { searchParams: Promise<{ msg?: string; err?: string; ok?: string }> }) {
+  const flashQ = await searchParams, flash = unfl(flashQ.msg)
   const { sb, me: m } = await me()
   const start = periodStart(), end = periodEnd(start)
   const [from, to] = chicagoDays(start, end)
@@ -45,6 +46,7 @@ export default async function MyTime({ searchParams }: { searchParams: Promise<{
   const h = splitHours(rows ?? [])
   return (
     <div className="stack">
+      <Flash q={flashQ} />
       <header className="page-head"><div><h1>My time</h1><p>Your time entries for the current pay period.</p></div>
         {sheet ? <Status color={sheet.status === 'approved' ? 'green' : 'yellow'} label={sheet.status === 'approved' ? 'Timesheet approved' : 'Timesheet submitted'} lg />
           : <form action={submit}><button className="big">Submit timesheet</button></form>}</header>

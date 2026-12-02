@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation'
 import { mine, me, isManager, one } from '@/lib/db'
 import { usd } from '@/lib/stats'
 import { draftInvoices } from '@/lib/workflows'
-import { saved } from '@/lib/saved'
+import { must } from '@/lib/act'
+import { Flash } from '@/components/Flash'
 
 export const metadata = { title: 'Billing & finance' }
 
@@ -13,11 +14,12 @@ async function mark(fd: FormData) {
   const { me: m } = await me()
   const to = String(fd.get('to'))
   if ((m.role !== 'owner' && m.role !== 'admin') || !['sent', 'paid'].includes(to)) return
-  await saved((await mine()).from('invoices').update({ status: to }).eq('id', String(fd.get('id'))), 'invoices update')
+  must(await (await mine()).from('invoices').update({ status: to }).eq('id', String(fd.get('id'))).select('id'), '/billing', 'The invoice was not updated.', { rows: true })
   revalidatePath('/billing')
 }
 
-export default async function Billing() {
+export default async function Billing({ searchParams }: { searchParams: Promise<{ err?: string; ok?: string }> }) {
+  const flashQ = await searchParams
   const { sb, me: m } = await me()
   if (!isManager(m)) redirect('/')
   const { data } = await sb.from('invoices').select('id,period_start,period_end,hours,amount_cents,status,clients(full_name)').order('created_at', { ascending: false }).limit(100)
@@ -26,6 +28,7 @@ export default async function Billing() {
   const canEdit = m.role === 'owner' || m.role === 'admin'
   return (
     <div className="stack">
+      <Flash q={flashQ} />
       <header className="page-head"><div><h1>Billing &amp; finance</h1><p>Drafts come from completed visits. Nothing is sent to a payer from here.</p></div>
         {canEdit && <form action={draft}><button>Draft invoices from the last 14 days</button></form>}</header>
       <div className="tiles">

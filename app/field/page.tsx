@@ -7,7 +7,8 @@ import { me, isManager, mine } from '@/lib/db'
 import { WeekStrip, Updates } from '@/components/HomeCards'
 import { dkey, dlabel, tm, initials } from '@/lib/ops'
 import { day, signedOff } from '@/lib/readiness'
-import { saved } from '@/lib/saved'
+import { must } from '@/lib/act'
+import { Flash } from '@/components/Flash'
 
 export const metadata = { title: 'Today' }
 
@@ -16,7 +17,7 @@ async function send(fd: FormData) {
   const { me: m } = await me()
   const body = String(fd.get('body') ?? '').trim().slice(0, 2000)
   if (!body || isManager(m)) return
-  await saved((await mine()).from('messages').insert({ staff_id: m.id, subject: 'Message to the office', body }), 'messages insert')
+  must(await (await mine()).from('messages').insert({ staff_id: m.id, subject: 'Message to the office', body }), '/field', 'Your message was not sent. Try again.')
   revalidatePath('/field')
 }
 
@@ -35,7 +36,7 @@ async function sign(fd: FormData) {
 
 const TABS = [['today', 'Today', Home], ['schedule', 'Schedule', CalendarDays], ['messages', 'Messages', MessageSquare], ['more', 'More', MoreHorizontal]] as const
 
-export default async function Field({ searchParams }: { searchParams: Promise<{ tab?: string; msg?: string }> }) {
+export default async function Field({ searchParams }: { searchParams: Promise<{ tab?: string; msg?: string; err?: string; ok?: string }> }) {
   const sp = await searchParams, want = sp.tab, flash = unfl(sp.msg)
   const tab = TABS.find((t) => t[0] === want)?.[0] ?? 'today'
   const { sb, me: m } = await me()
@@ -76,6 +77,7 @@ export default async function Field({ searchParams }: { searchParams: Promise<{ 
       <header className="fld-top"><span className="fld-brand"><img className="brand-mark" src="/brand/zovavera-rounded-512.png" alt="" width={28} height={28} />ZovaVera</span>
         <span className="fld-user"><span className="avatar" aria-hidden>{initials(who.name)}</span><span>{who.name}<small>{who.role}</small></span></span></header>
       <main className="fld-main">
+        <Flash q={sp} />
         {flash && <p role="status" className="status green lg">{flash}</p>}
         {tab === 'today' && (next ? <>
           <section className="fld-hero"><small>{dlabel(dkey(next.starts_at))} · {tm(next.starts_at)}–{tm(next.ends_at)}</small><h1>{client?.full_name}</h1><p>{client?.service_type ?? 'Visit'}</p></section>

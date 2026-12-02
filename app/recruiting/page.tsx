@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { me, isManager, mine } from '@/lib/db'
-import { saved } from '@/lib/saved'
+import { must } from '@/lib/act'
+import { Flash } from '@/components/Flash'
 
 export const metadata = { title: 'Recruiting & requests' }
 
@@ -14,14 +15,14 @@ async function addCandidate(fd: FormData) {
   'use server'
   const a = await guard()
   const full_name = String(fd.get('name') ?? '').trim().slice(0, 120)
-  if (full_name) await saved(a.from('candidates').insert({ full_name, role_title: String(fd.get('role') ?? 'Caregiver').trim().slice(0, 80) || 'Caregiver' }), 'candidates insert')
+  if (full_name) must(await a.from('candidates').insert({ full_name, role_title: String(fd.get('role') ?? 'Caregiver').trim().slice(0, 80) || 'Caregiver' }), '/recruiting', 'The candidate was not added.')
   revalidatePath('/recruiting')
 }
 async function move(fd: FormData) {
   'use server'
   const a = await guard()
   const id = String(fd.get('id')), to = Math.max(1, Math.min(7, Number(fd.get('to'))))
-  await saved(a.from('candidates').update({ stage: to }).eq('id', id), 'candidates update')
+  must(await a.from('candidates').update({ stage: to }).eq('id', id).select('id'), '/recruiting', 'The stage was not changed.', { rows: true })
   revalidatePath('/recruiting')
 }
 async function addItem(fd: FormData) {
@@ -29,18 +30,19 @@ async function addItem(fd: FormData) {
   const a = await guard()
   const title = String(fd.get('title') ?? '').trim().slice(0, 120)
   const due = String(fd.get('due') ?? '')
-  if (title) await saved(a.from('candidate_items').insert({ candidate_id: String(fd.get('id')), title, due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null }), 'candidate_items insert')
+  if (title) must(await a.from('candidate_items').insert({ candidate_id: String(fd.get('id')), title, due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null }), '/recruiting', 'The item was not added.')
   revalidatePath('/recruiting')
 }
 async function setItem(fd: FormData) {
   'use server'
   const a = await guard()
   const status = String(fd.get('status'))
-  if (['requested', 'uploaded', 'verified'].includes(status)) await saved(a.from('candidate_items').update({ status }).eq('id', String(fd.get('id'))), 'candidate_items update')
+  if (['requested', 'uploaded', 'verified'].includes(status)) must(await a.from('candidate_items').update({ status }).eq('id', String(fd.get('id'))).select('id'), '/recruiting', 'The item was not updated.', { rows: true })
   revalidatePath('/recruiting')
 }
 
-export default async function Recruiting() {
+export default async function Recruiting({ searchParams }: { searchParams: Promise<{ err?: string; ok?: string }> }) {
+  const flashQ = await searchParams
   const { sb, me: m } = await me()
   if (!isManager(m)) redirect('/')
   const [{ data: cands }, { data: items }] = await Promise.all([
@@ -49,6 +51,7 @@ export default async function Recruiting() {
   ])
   return (
     <div className="stack">
+      <Flash q={flashQ} />
       <header className="page-head"><div><h1>Recruiting &amp; requests</h1><p>Move each candidate through the hiring steps and track the documents they owe. A person makes every stage change; nothing here ranks or screens candidates automatically.</p></div></header>
       <section className="panel"><div className="panel-head"><h2>Add a candidate</h2></div><div className="panel-body"><form action={addCandidate} className="row"><label>Name<input name="name" required maxLength={120} /></label><label>Role<input name="role" defaultValue="Caregiver (PCA)" maxLength={80} /></label><button>Add</button></form></div></section>
       <div className="cards3">{(cands ?? []).length ? (cands ?? []).map((c: any) => { const list = (items ?? []).filter((i: any) => i.candidate_id === c.id)
