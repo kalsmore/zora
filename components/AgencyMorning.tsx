@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import './agency-morning.css'
 
 const visits = [
   { time: '08:00', client: 'Mara Reed', worker: 'June Ellis', service: 'Morning support', status: 'Completed' },

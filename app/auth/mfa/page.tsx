@@ -1,5 +1,5 @@
+import { AuthFrame } from '@/components/AuthFrame'
 import { redirect } from 'next/navigation'
-import '@/components/gr-workspace.css'
 import { db } from '@/lib/db'
 import { MfaPanel } from '@/components/MfaPanel'
 
@@ -19,13 +19,12 @@ export default async function Mfa({ searchParams }: { searchParams: Promise<{ ne
   if (aal?.currentLevel === 'aal2') redirect(next)
   const enrolled = aal?.nextLevel === 'aal2'
   return (
-    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><img src="/brand/zovavera-rounded-512.png" alt="" width={38} height={38} />ZovaVera</div><div className="gr-access-fields">
+    <AuthFrame kicker="Account security" title="A password alone is not enough." points={['Codes change every 30 seconds', 'Required for everyone who sees client records', 'Works offline on your phone']}>
       <h1>{enrolled ? 'Enter your sign-in code' : 'Set up two-step sign-in'}</h1>
       <p>{enrolled ? `Open your authenticator app and enter the code for ${user.email}.` : 'Your role can see client records, so signing in needs a code from your phone as well as your password. This takes about a minute.'}</p>
       <MfaPanel next={next} />
       <p className="muted">Lost your phone? Ask your agency owner or admin to reset your two-step sign-in (Settings → Staff access).</p>
       <form action="/auth/logout" method="post"><button className="link">Sign out</button></form>
-    </div></section>
-    <aside className="gr-access-art"><div><small>Account security</small><h2>A password alone is not enough.</h2><ul className="gr-points"><li>Codes change every 30 seconds</li><li>Required for everyone who sees client records</li><li>Works offline on your phone</li></ul></div></aside></div>
+    </AuthFrame>
   )
 }

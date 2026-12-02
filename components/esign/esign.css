@@ -1,9 +1,4 @@
 /* E-signatures: document viewer, field overlays, sender editor, signer page. Uses the app's theme variables. */
-.pill.warn { color: #8a5a00; border-color: #f1d9a6; background: #fff8e8; }
-.pill.bad { color: var(--bad); border-color: #f2c4c4; background: #fff4f4; }
-.pill.mute { color: var(--ink-3); }
-.es-btn { display: inline-flex; align-items: center; min-height: 42px; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: .92rem; text-decoration: none; background: var(--accent); color: #fff; border: 1px solid transparent; }
-.es-btn.ghost { background: var(--surface); color: var(--ink); border-color: var(--line); }
 
 .es-pages { display: flex; flex-direction: column; gap: 14px; }
 .es-page { position: relative; width: 100%; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; touch-action: pan-y; }

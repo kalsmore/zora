@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
-import './gr-workspace.css'
 
 type Client = {
   id: string; full_name: string; service_type: string | null; active: boolean

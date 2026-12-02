@@ -1,7 +1,6 @@
 'use client'
 import { useState } from 'react'
 import Link from 'next/link'
-import './gr-workspace.css'
 
 type Person = { id: string; full_name: string; email: string; role: string; active: boolean; training?: string }
 const roles: Record<string,string> = { owner:'Owner', admin:'Admin', office:'Office', rn:'Registered nurse', contractor:'Contractor' }

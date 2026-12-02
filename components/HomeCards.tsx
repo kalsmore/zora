@@ -1,20 +1,7 @@
 import Link from 'next/link'
-import { LiveClock } from './GeoForm'
 
 const TZ = 'America/Chicago'
 const dk = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ })
-
-// Date and live local time, under the greeting.
-export function ClockHero({ cta }: { cta?: { href: string; label: string }[] }) {
-  const d = new Date().toLocaleDateString('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric' })
-  return (
-    <section className="home-hero" aria-label="Local time">
-      <div><small>Local time</small><strong>{d}</strong></div>
-      <LiveClock />
-      {cta && <div className="row">{cta.map((c) => <Link key={c.href} href={c.href}>{c.label}</Link>)}</div>}
-    </section>
-  )
-}
 
 // The next 7 days as a strip. Shows visit counts (managers) or times (own schedule).
 export function WeekStrip({ shifts, href, own }: { shifts: { starts_at: string; ends_at?: string }[]; href: string; own?: boolean }) {

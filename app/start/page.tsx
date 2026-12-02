@@ -1,7 +1,7 @@
+import { AuthFrame } from '@/components/AuthFrame'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
 import Link from 'next/link'
-import '@/components/gr-workspace.css'
 import { db, admin } from '@/lib/db'
 import { sendVerify, mailReady } from '@/lib/invite'
 import { allow } from '@/lib/throttle'
@@ -135,7 +135,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<{ 
   const tabs = [['signin', 'Sign in', '/start?mode=signin'], ['invited', 'I was invited', '/start?mode=invited'], ['create', 'New agency', '/start']] as const
   const head = { signin: ['Welcome back', 'Sign in with your email and password.'], invited: ['You were invited', 'Enter the email your agency invited. We email you a link, no password needed.'], create: ['Create your agency', 'Set up your workspace, then choose your plan. Takes about two minutes.'], forgot: ['Reset your password', 'Enter the email you sign in with. We email you a link to choose a new password.'] }[mode]
   return (
-    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><img src="/brand/zovavera-rounded-512.png" alt="" width={38} height={38} />ZovaVera</div><div className="gr-access-fields">
+    <AuthFrame kicker="Built for home care agencies" title="Your agency, one platform." points={['Your own private workspace', 'Folders the AI reviews every month', 'Nothing changes without your approval']} foot={demoOn() && <Link href="/demo">Just looking? Try the 15-minute demo →</Link>}>
       <nav className="gr-tabs" aria-label="Choose what you need">{tabs.map(([k, label, href]) => <Link key={k} href={href} aria-current={mode === k ? 'page' : undefined}>{label}</Link>)}</nav>
       <h1>{head[0]}</h1>
       <p>{head[1]}</p>
@@ -180,7 +180,6 @@ export default async function Start({ searchParams }: { searchParams: Promise<{ 
           {process.env.GOOGLE_LOGIN === '1' && <button className="big ghost" name="provider" value="google">Sign in with Google (Gmail)</button>}
         </form>
       )}
-    </div>{demoOn() && <Link href="/demo">Just looking? Try the 15-minute demo →</Link>}</section>
-    <aside className="gr-access-art"><div><small>Built for home care agencies</small><h2>Your agency, one platform.</h2><ul className="gr-points"><li>Your own private workspace</li><li>Folders the AI reviews every month</li><li>Nothing changes without your approval</li></ul></div></aside></div>
+    </AuthFrame>
   )
 }

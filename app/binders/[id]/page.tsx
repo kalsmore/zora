@@ -185,7 +185,7 @@ export default async function Binder({ params, searchParams }: { params: Promise
         <thead><tr><th>Status</th><th>Document</th><th>For</th><th>Ready since</th><th>Due</th><th></th></tr></thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} style={r.id === doc ? { background: '#eef4f1' } : undefined}>
+            <tr key={r.id} style={r.id === doc ? { background: 'var(--accent-soft)' } : undefined}>
               <td><Status color={r.st.color as Color} label={r.st.label} /></td>
               <td><Link href={`/binders/${id}?doc=${r.id}`}>{r.title}</Link><br /><span className="muted">{r.kind}{r.frequency_months ? ` · every ${r.frequency_months} mo` : ''}{r.evidence_path ? ' · 📄 file' : ' · no file'}</span></td>
               <td>{(r.assignee as any)?.full_name ?? 'Company'}</td>

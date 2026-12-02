@@ -1,4 +1,5 @@
-import { ClockHero, WeekStrip, Updates } from '@/components/HomeCards'
+import { WeekStrip, Updates } from '@/components/HomeCards'
+import { LiveClock } from '@/components/GeoForm'
 import RequestBriefing from '@/components/RequestBriefing'
 import ChatPanel from '@/components/ChatPanel'
 import Link from 'next/link'
@@ -96,7 +97,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const { data: shifts } = await sb.from('shifts').select('id,starts_at,ends_at,clients(full_name)').eq('staff_id', m.id).gte('ends_at', new Date().toISOString()).order('starts_at').limit(10)
     return (
       <div className="stack">
-      <header className="page-head"><div><h1>{greeting()}, {first}</h1><p>{today}{preview && ' · This is what a contractor sees'}</p></div>{toggle}</header>
+      <section className="dash-hero" aria-labelledby="dash-h"><div><p className="eyebrow">My day</p><h1 id="dash-h">{greeting()}, {first}</h1><p>{today}{preview && ' · This is what a contractor sees'}</p><p className="clock-line">Local time <LiveClock /></p></div><div className="head-actions">{toggle}</div></section>
         <div className="grid">
           <section className="panel">
             <div className="panel-head"><h2>My next visits</h2></div>
@@ -152,16 +153,28 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [g, y, r] = [count('green'), count('yellow'), count('red')]
   const redItems = s.items.filter((i) => i.color === 'red').length
 
+  const agency = (await brand(sb)).agency
   return (
     <div className="stack agency-dashboard">
-        {s.unverified && <p role="alert" className="err">Some checks could not load, so the items below may be incomplete. Reload the page. If this keeps happening, do not assume everything is fine.</p>}
+      {s.unverified && <p role="alert" className="flash bad">Some checks could not load, so the items below may be incomplete. Reload the page. If this keeps happening, do not assume everything is fine.</p>}
       {nClients === 0 && <p role="status" className="status yellow lg">Your agency is new. <Link href="/setup">Finish setting up: add a client, invite your team, schedule a visit.</Link></p>}
-      <header className="page-head">
-        <div><p className="dashboard-eyebrow">Agency overview</p><h1>{greeting()}{m.full_name.endsWith(' owner') ? '' : `, ${first}`}</h1><p>{today} · {(await brand(sb)).agency}{m.full_name.endsWith(' owner') && <> · <Link href="/profile">Add your name</Link></>}</p></div>
+
+      <section className="dash-hero" aria-labelledby="dash-h">
+        <div>
+          <p className="eyebrow">Agency overview · {agency}</p>
+          <h1 id="dash-h">{greeting()}{m.full_name.endsWith(' owner') ? '' : `, ${first}`}</h1>
+          <p>{today}{m.full_name.endsWith(' owner') && <> · <Link href="/profile">Add your name</Link></>}</p>
+          <p className="clock-line">Local time <LiveClock /></p>
+          <nav className="quick" aria-label="Quick actions">
+            <Link href="/clock"><Clock size={15} aria-hidden /> Clock in</Link>
+            <Link href="/coverage"><LifeBuoy size={15} aria-hidden /> Open shifts</Link>
+            <Link href="/schedule"><CalendarRange size={15} aria-hidden /> Schedule</Link>
+            <Link href="/tlogs"><NotebookPen size={15} aria-hidden /> Zova-Logs</Link>
+          </nav>
+        </div>
         <div className="head-actions">{toggle}{(m.role === 'owner' || m.role === 'admin') && <form action={auditNow}><SubmitButton busy="Auditing everything… up to 60 s"><Sparkles size={15} aria-hidden /> Run full audit</SubmitButton></form>}{m.role === 'owner' && inIcc && <RequestBriefing request={callNow} />}</div>
-      </header>
+      </section>
       {auditMsg && <p role="status" className="flash ok">{auditMsg}</p>}
-      <ClockHero cta={[{ href: '/clock', label: 'Clock in' }, { href: '/coverage', label: 'Open shifts' }, { href: '/schedule', label: 'Schedule' }]} />
 
       <div className="tiles" aria-label="Today at a glance">
         {([['Uncovered shifts', t.uncovered, '/coverage', 'uncovered', LifeBuoy], ['Unconfirmed clock-ins', t.missed, '/clock', 'missed', Clock], ['Zova-Logs missing', t.notes, '/notifications', 'notes', NotebookPen], ['Awaiting approval', t.approval, '/oversight', 'approval', CheckCircle2]] as const).map(([label, n, href, k, Icon]) => (
@@ -171,41 +184,28 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         ))}
       </div>
 
-      <div className="grid"><WeekStrip shifts={weekShifts ?? []} href="/schedule" /><Updates items={updates ?? []} /></div>
-
-      <section className="panel ready" aria-label="Tracked binder status">
-        <div>
-          <Status color={s.overall} lg label={s.overall === 'green' ? 'Tracked items complete' : s.overall === 'yellow' ? 'Needs attention' : 'Action needed'} />
-          <h2>{HEADLINE[s.overall]}</h2>
-          <p>{redItems ? `${redItems} item${redItems > 1 ? 's are' : ' is'} missing or overdue and ${s.items.length - redItems} need attention.` : s.items.length ? `${s.items.length} items need attention.` : 'No items are currently flagged in this view.'}</p>
-        </div>
-        <div>
-          <div className="readiness-score"><Ring pct={s.pct} /><span>of tracked requirements complete</span></div>
-          <p className="binder-caption">{s.binders.length} compliance binders</p>
-          <div className="bar" role="img" aria-label={`${g} binders complete, ${y} need attention, ${r} missing or overdue`}>
-            {g > 0 && <span className="green" style={{ flex: g }} />}{y > 0 && <span className="yellow" style={{ flex: y }} />}{r > 0 && <span className="red" style={{ flex: r }} />}
-          </div>
-          <div className="legend">
-            <span><i className="dotc green" /><b className="num">{g}</b> complete</span>
-            <span><i className="dotc yellow" /><b className="num">{y}</b> need attention</span>
-            <span><i className="dotc red" /><b className="num">{r}</b> missing or overdue</span>
-          </div>
-        </div>
-      </section>
-
-      <section className="panel" aria-labelledby="area-h">
-        <div className="panel-head"><h2 id="area-h">Readiness by area</h2><span className="meta">Verified items only</span></div>
-        <div className="panel-body"><div className="areas">
-          {AREAS.map(([name, nums]) => {
-            const rs = s.binders.filter((b) => nums.includes(Number(b.number))).flatMap((b) => b.reqs)
-            const pct = rs.length ? Math.round((rs.filter((x) => x.color === 'green').length / rs.length) * 100) : null
-            return <div key={name} className="area"><span>{name}</span><b className="num">{pct === null ? 'No items yet' : `${pct}%`}</b><div className="bar"><span className={pct && pct >= 80 ? 'green' : pct ? 'yellow' : ''} style={{ width: `${pct ?? 0}%` }} /></div></div>
-          })}
-        </div></div>
-      </section>
-
       <div className="cols">
         <div className="stack">
+          <section className="panel ready" aria-label="Tracked binder status">
+            <div>
+              <Status color={s.overall} lg label={s.overall === 'green' ? 'Tracked items complete' : s.overall === 'yellow' ? 'Needs attention' : 'Action needed'} />
+              <h2>{HEADLINE[s.overall]}</h2>
+              <p>{redItems ? `${redItems} item${redItems > 1 ? 's are' : ' is'} missing or overdue and ${s.items.length - redItems} need attention.` : s.items.length ? `${s.items.length} items need attention.` : 'No items are currently flagged in this view.'}</p>
+            </div>
+            <div>
+              <div className="readiness-score"><Ring pct={s.pct} /><span>of tracked requirements complete</span></div>
+              <p className="binder-caption">{s.binders.length} compliance binders</p>
+              <div className="bar" role="img" aria-label={`${g} binders complete, ${y} need attention, ${r} missing or overdue`}>
+                {g > 0 && <span className="green" style={{ flex: g }} />}{y > 0 && <span className="yellow" style={{ flex: y }} />}{r > 0 && <span className="red" style={{ flex: r }} />}
+              </div>
+              <div className="legend">
+                <span><i className="dotc green" /><b className="num">{g}</b> complete</span>
+                <span><i className="dotc yellow" /><b className="num">{y}</b> need attention</span>
+                <span><i className="dotc red" /><b className="num">{r}</b> missing or overdue</span>
+              </div>
+            </div>
+          </section>
+
           <section className="panel" aria-labelledby="att-h">
             <div className="panel-head"><h2 id="att-h">Needs attention</h2><span className="meta num">{s.items.length} open</span></div>
             <div className="panel-body">
@@ -219,6 +219,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
           </section>
 
+          <section className="panel" aria-labelledby="area-h">
+            <div className="panel-head"><h2 id="area-h">Readiness by area</h2><span className="meta">Verified items only</span></div>
+            <div className="panel-body"><div className="areas">
+              {AREAS.map(([name, nums]) => {
+                const rs = s.binders.filter((b) => nums.includes(Number(b.number))).flatMap((b) => b.reqs)
+                const pct = rs.length ? Math.round((rs.filter((x) => x.color === 'green').length / rs.length) * 100) : null
+                return <div key={name} className="area"><span>{name}</span><b className="num">{pct === null ? 'No items yet' : `${pct}%`}</b><div className="bar"><span className={pct && pct >= 80 ? 'green' : pct ? 'yellow' : ''} style={{ width: `${pct ?? 0}%` }} /></div></div>
+              })}
+            </div></div>
+          </section>
+
           <section className="panel" aria-labelledby="bind-h">
             <div className="panel-head"><h2 id="bind-h">Compliance binders</h2><Link href="/binders" className="meta">View all</Link></div>
             <div className="panel-body">
@@ -227,7 +238,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <Link key={b.id} href={`/binders/${b.id}`} className="binder">
                     <span className="n">{b.number}</span>
                     <span className="t">{b.title}<small className="num">{b.reqs.filter((x) => x.color === 'green').length} of {b.reqs.length} complete</small></span>
-                    <i className={`dotc ${b.color}`} aria-label={b.color} />
+                    <i className={`dotc ${b.color}`} aria-label={b.color === 'green' ? 'complete' : b.color === 'yellow' ? 'needs attention' : 'missing or overdue'} />
                   </Link>
                 ))}
               </div>
@@ -236,9 +247,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
 
         <div className="stack">
-          <section className="panel" aria-labelledby="brief-h">
+          <section className="panel brief-panel" aria-labelledby="brief-h">
             <div className="panel-head">
-              <h2 id="brief-h" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Sparkles size={17} color="var(--accent)" aria-hidden /> Executive briefing</h2>
+              <h2 id="brief-h" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Sparkles size={17} aria-hidden /> Executive briefing</h2>
               {(m.role === 'owner' || m.role === 'admin') && <form action={briefNow}><button className="ghost sm" aria-label="Refresh briefing"><RefreshCw size={14} aria-hidden /> Refresh</button></form>}
             </div>
             <div className="panel-body">
@@ -246,8 +257,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 : <p className="empty">Your briefing will appear here once prepared.</p>}
             </div>
           </section>
-
-          <ChatPanel />
 
           <section className="panel" aria-labelledby="vis-h">
             <div className="panel-head"><h2 id="vis-h">Visits · next 24 hours</h2><Link href="/schedule" className="meta">Schedule</Link></div>
@@ -259,7 +268,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <li key={x.id}><div className="row">
                       <span className="when">{fmtShort(x.starts_at)}</span>
                       <span className="grow">{(x.clients as any)?.full_name}<span className="sub">{s.name(x.staff as any)}</span></span>
-                      {past && <span className="muted">done</span>}
+                      {past && <span className="pill mute">Done</span>}
                     </div></li>
                   )
                 })}
@@ -267,10 +276,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {!s.shifts.length && <p className="empty">No visits in the next 24 hours.</p>}
             </div>
           </section>
+
+          <WeekStrip shifts={weekShifts ?? []} href="/schedule" />
+          <ChatPanel />
+          <Updates items={updates ?? []} />
         </div>
       </div>
+
       <section className="panel" aria-labelledby="mod-h">
-        <div className="panel-head"><h2 id="mod-h">Everything in one place</h2></div>
+        <div className="panel-head"><h2 id="mod-h">All modules</h2><span className="meta">Everything in one place</span></div>
         <div className="panel-body"><div className="modules">
           {([
             ['/schedule', 'Scheduling', CalendarRange, 'Visits and coverage'], ['/clock', 'Clock-in & EVV time', Clock, 'Hours and visit times'],

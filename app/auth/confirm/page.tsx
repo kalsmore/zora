@@ -1,7 +1,7 @@
+import { AuthFrame } from '@/components/AuthFrame'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
-import '@/components/gr-workspace.css'
 import { db } from '@/lib/db'
 import { finishSignup } from '@/lib/signup'
 import { logAuth } from '@/lib/authlog'
@@ -36,7 +36,7 @@ export default async function Confirm({ searchParams }: { searchParams: Promise<
   if (!q.token_hash) bad()
   const signup = q.type !== 'magiclink'
   return (
-    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><img src="/brand/zovavera-rounded-512.png" alt="" width={38} height={38} />ZovaVera</div><div className="gr-access-fields">
+    <AuthFrame kicker="Account security" title="Your address, your password." points={['Links work once and expire', 'Only the owner of the inbox can finish']}>
       <h1>{signup ? 'Confirm your email' : 'Finish signing in'}</h1>
       <p>{signup ? 'Press Continue to confirm your address. Next you choose your password.' : 'Press Continue to sign in. The link works once.'}</p>
       <form action={confirm} className="stack" style={{ gap: 12 }}>
@@ -44,7 +44,6 @@ export default async function Confirm({ searchParams }: { searchParams: Promise<
         <input type="hidden" name="type" value={signup ? 'signup' : 'magiclink'} />
         <button className="big">Continue</button>
       </form>
-    </div></section>
-    <aside className="gr-access-art"><div><small>Account security</small><h2>Your address, your password.</h2><ul className="gr-points"><li>Links work once and expire</li><li>Only the owner of the inbox can finish</li></ul></div></aside></div>
+    </AuthFrame>
   )
 }

@@ -1,7 +1,7 @@
+import { AuthFrame } from '@/components/AuthFrame'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
-import '@/components/gr-workspace.css'
 import { db } from '@/lib/db'
 import { logErr } from '@/lib/redact'
 import { logAuth } from '@/lib/authlog'
@@ -70,7 +70,7 @@ export default async function Reset({ searchParams }: { searchParams: Promise<{ 
   }
   const welcome = q.welcome === '1'
   return (
-    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><img src="/brand/zovavera-rounded-512.png" alt="" width={38} height={38} />ZovaVera</div><div className="gr-access-fields">
+    <AuthFrame kicker="Account security" title="Only you can set your password." points={['Reset links work once and expire', 'Every device is signed out after a change', 'Staff never see or share passwords']}>
       <h1>{welcome && ready ? 'Choose your password' : ready ? 'Choose a new password' : 'Reset your password'}</h1>
       <p>{welcome && ready ? `Your email is confirmed. Choose the password you will use to sign in as ${user!.email}.` : ready ? `For ${user!.email}. You will be signed out everywhere and asked to sign in with the new password.` : 'Press Continue to open your password reset. The link works once.'}</p>
       {q.error && <p role="alert" className="err">{MSG[q.error] ?? MSG.failed}</p>}
@@ -88,7 +88,6 @@ export default async function Reset({ searchParams }: { searchParams: Promise<{ 
           <button className="big">Continue</button>
         </form>
       )}
-    </div></section>
-    <aside className="gr-access-art"><div><small>Account security</small><h2>Only you can set your password.</h2><ul className="gr-points"><li>Reset links work once and expire</li><li>Every device is signed out after a change</li><li>Staff never see or share passwords</li></ul></div></aside></div>
+    </AuthFrame>
   )
 }
