@@ -82,3 +82,12 @@ test('agency owners can run checks, the briefing and the digest; only the phone 
   assert.doesNotMatch(cmd, /act\.t === 'run_checks'\) && !\(await iccOnly\(\)\)/)
   void home
 })
+
+// P2. runCommand is a server action anyone signed in can call. It must refuse non-managers before it records a
+// "done" command in agent_proposals, or a contractor could put made-up entries in the owner's feed.
+test('P2: runCommand checks the manager role before it records anything', () => {
+  const run = body('lib/commander.ts', 'runCommand')
+  const check = run.indexOf('isManager('), write = run.indexOf("from('agent_proposals')")
+  assert.ok(write > 0, 'runCommand records the command')
+  assert.ok(check > 0 && check < write, 'the role is checked before the record is written')
+})

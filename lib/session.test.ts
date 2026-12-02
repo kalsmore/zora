@@ -89,3 +89,12 @@ test('brand images (app icon, logo) load for signed-out visitors; nothing else u
   assert.equal(isPublic('/brand/zovavera-app-icon-512.png'), true)
   assert.equal(isPublic('/branding'), false)
 })
+
+// P1. The second step (authenticator code) is checked only in me()/tenant()/platformAdmin(): no RLS policy reads the aal claim.
+// A bare auth.getUser() proves the password step only, so outside the sign-in pages themselves it is not enough.
+const SIGN_IN_FLOW = new Set(['app/auth/callback/route.ts', 'app/auth/confirm/page.tsx', 'app/auth/logout/route.ts', 'app/no-access/page.tsx', 'app/start/page.tsx'])
+const FULL_GUARD = /\b(me|tenant|platformAdmin|mgr|adminOnly|owner|guard|iccGuard|cronOk|valid|verify|esignManager|signerByToken|copyByToken)\(/
+test('P1: every private page and route passes the two-step check, not just a password session', () => {
+  const bad = files('app').filter((f) => !PUBLIC_FILES.has(f) && !SIGN_IN_FLOW.has(f) && !FULL_GUARD.test(readFileSync(f, 'utf8')))
+  assert.deepEqual(bad, [])
+})

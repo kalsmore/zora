@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { me } from '@/lib/db'
+import { me, isManager } from '@/lib/db'
 import { docStatus } from '@/lib/readiness'
 
 // Spreadsheet programs run text that starts with = + - @ as a formula: neutralise it.
@@ -9,9 +9,9 @@ const nm = (x: any) => (Array.isArray(x) ? x[0] : x)?.full_name ?? ''
 
 export async function GET(_: Request, { params }: { params: Promise<{ kind: string }> }) {
   const { kind } = await params
-  // me() enforces active staff, subscription and two-step sign-in, like every page.
+  // me(): active staff, live agency, and the second step done. RLS does not check the second step, so this must.
   const { sb, me: m } = await me()
-  if (m.role === 'contractor') return new NextResponse('Not allowed', { status: 403 })
+  if (!isManager(m)) return new NextResponse('Not allowed', { status: 403 })
   let body = ''
   if (kind === 'visits') {
     const { data } = await sb.from('time_entries').select('clock_in,clock_out,staff(full_name),clients(full_name)').gte('clock_in', new Date(Date.now() - 90 * 864e5).toISOString()).order('clock_in', { ascending: false }).limit(5000)
