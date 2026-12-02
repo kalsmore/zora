@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { me, isManager, rnDue } from '@/lib/db'
 import { fmt } from '@/lib/readiness'
-import { saved } from '@/lib/saved'
+import { must, back } from '@/lib/act'
+import { Flash } from '@/components/Flash'
 
 export const metadata = { title: 'RN oversight' }
 
@@ -14,21 +15,30 @@ const canSign = (role: string) => role === 'rn' || role === 'owner'
 async function approve(fd: FormData) {
   'use server'
   const { sb, me: m } = await me()
-  if (!canSign(m.role)) return
-  await saved(sb.from('clients').update({ care_plan_approved_by: m.id, care_plan_approved_at: new Date().toISOString() }).eq('id', String(fd.get('id'))), 'clients update')
-  revalidatePath('/oversight')
+  if (!canSign(m.role)) back('/oversight', 'Only an RN or the owner can approve a care plan.')
+  must(await sb.from('clients').update({ care_plan_approved_by: m.id, care_plan_approved_at: new Date().toISOString() }).eq('id', String(fd.get('id'))).select('id'), '/oversight', 'The care plan was not approved. Nothing was saved.', { rows: true })
+  revalidatePath('/oversight'); back('/oversight', undefined, 'Care plan approved.')
 }
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/
 async function visit(fd: FormData) {
   'use server'
   const { sb, me: m } = await me()
-  if (!canSign(m.role)) return
+  if (!canSign(m.role)) back('/oversight', 'Only an RN or the owner can record an RN visit.')
   const v = (k: string) => String(fd.get(k) ?? '').trim() || null
-  await saved(sb.from('rn_visits').insert({ client_id: v('client_id'), rn_id: m.id, visit_on: v('visit_on'), kind: v('kind'), supervised_staff_id: v('supervised_staff_id'), notes: v('notes'), next_due_on: v('next_due_on') }), 'rn_visits insert')
-  revalidatePath('/oversight')
+  const on = v('visit_on'), next = v('next_due_on'), kind = v('kind')
+  // A supervision record is a regulatory record: it is checked here, and the RN is told plainly if it was not saved.
+  if (!v('client_id') || !on || !DATE.test(on)) back('/oversight', 'Pick the client and the visit date. The visit was not recorded.')
+  if (on! > new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Chicago' })) back('/oversight', 'The visit date cannot be in the future. The visit was not recorded.')
+  if (!kind || !KINDS.includes(kind)) back('/oversight', 'Pick the kind of visit. The visit was not recorded.')
+  if (next && (!DATE.test(next) || next <= on!)) back('/oversight', 'The next due date must be after the visit date. The visit was not recorded.')
+  must(await sb.from('rn_visits').insert({ client_id: v('client_id'), rn_id: m.id, visit_on: on, kind, supervised_staff_id: v('supervised_staff_id'), notes: v('notes')?.slice(0, 4000) ?? null, next_due_on: next }),
+    '/oversight', 'The RN visit was NOT recorded. Check the details and try again.')
+  revalidatePath('/oversight'); back('/oversight', undefined, 'RN visit recorded.')
 }
 
-export default async function Oversight() {
+export default async function Oversight({ searchParams }: { searchParams: Promise<{ err?: string; ok?: string }> }) {
+  const sp = await searchParams
   const { sb, me: m } = await me()
   if (!isManager(m)) redirect('/')
   const [{ data: clients }, { data: visits }, { data: tlogs }, { data: notes }, { data: staff }] = await Promise.all([
@@ -48,6 +58,7 @@ export default async function Oversight() {
   return (
     <>
       <header className="page-head"><div><h1>RN &amp; management oversight</h1><p>Review Zova-Logs, approve care plans and keep RN supervision visits on schedule.</p></div></header>
+      <Flash q={sp} />
       <div className="grid">
         <section className="card">
           <h2>Zova-Logs to review ({tl.length})</h2>

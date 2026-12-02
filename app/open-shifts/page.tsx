@@ -3,8 +3,9 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { me, mine, isManager, one } from '@/lib/db'
 import { fl, unfl } from '@/lib/flash'
+import { must, wrote, CLASH } from '@/lib/act'
+import { Flash } from '@/components/Flash'
 import { Status } from '@/components/ui'
-import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Open shifts' }
 
@@ -38,21 +39,23 @@ async function decide(fd: FormData) {
     const { data: clash } = await sb.from('shifts').select('id').eq('staff_id', r!.staff_id).lt('starts_at', s.ends_at).gt('ends_at', s.starts_at).limit(1)
     if (clash?.length) back('That person already has a visit at that time. Decline it or move their other visit first.')
     const { data: got, error } = await sb.from('shifts').update({ staff_id: r!.staff_id }).eq('id', r!.shift_id).is('staff_id', null).select('id')
-    if (error || !got?.length) back('Could not assign the shift. Nothing was changed.')
-    await saved(sb.from('shift_requests').update({ status: 'approved' }).eq('id', id), 'shift_requests update')
-    await saved(sb.from('shift_requests').update({ status: 'declined' }).eq('shift_id', r!.shift_id).eq('status', 'pending'), 'shift_requests update')
+    if (error || !got?.length) back(error?.code === '23P01' ? CLASH['23P01'] : 'Could not assign the shift. Nothing was changed.')
+    // The shift is already theirs; if the request rows cannot be closed the manager is told, never shown a clean "approved".
+    const closed = wrote(await sb.from('shift_requests').update({ status: 'approved' }).eq('id', id))
+      && wrote(await sb.from('shift_requests').update({ status: 'declined' }).eq('shift_id', r!.shift_id).eq('status', 'pending'))
+    if (!closed) back('The shift was assigned, but the request list could not be updated. Refresh the page before deciding other requests.')
     // Messages are written by the server for this agency (a manager's own session may not write them).
     told = !(await (await mine()).from('messages').insert({ staff_id: r!.staff_id, subject: 'Shift approved', body: `You got the shift on ${when(s.starts_at, s.ends_at)}.`, from_office: true })).error
   } else {
-    await saved(sb.from('shift_requests').update({ status: 'declined' }).eq('id', id), 'shift_requests update')
+    must(await sb.from('shift_requests').update({ status: 'declined' }).eq('id', id).eq('status', 'pending').select('id'), '/open-shifts', 'The request was not declined. It may already have been handled.', { rows: true })
     told = !(await (await mine()).from('messages').insert({ staff_id: r!.staff_id, subject: 'Shift request declined', body: `The office could not give you the shift on ${when(s.starts_at, s.ends_at)}.`, from_office: true })).error
   }
   revalidatePath('/open-shifts')
   back(`${yes ? 'Approved' : 'Declined'}. ${told ? 'The person was told.' : 'The person was not told: message them from Office messages.'}`)
 }
 
-export default async function OpenShifts({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
-  const flash = unfl((await searchParams).msg)
+export default async function OpenShifts({ searchParams }: { searchParams: Promise<{ msg?: string; err?: string }> }) {
+  const sp = await searchParams, flash = unfl(sp.msg)
   const { sb, me: m } = await me()
   const mgr = isManager(m)
   const [{ data: open }, { data: myReqs }, { data: asks }] = await Promise.all([
@@ -69,6 +72,7 @@ export default async function OpenShifts({ searchParams }: { searchParams: Promi
     <div className="stack">
       <header className="page-head"><div><h1>Open shifts</h1><p>Visits nobody has yet. Ask for one and a manager decides.</p></div>{mgr && <Link href="/coverage"><button className="ghost">Coverage tools</button></Link>}</header>
       <p className="status yellow lg" role="note">Manager approval required. Your request is reviewed by a manager.</p>
+      <Flash q={sp} />
       {flash && <p role="status" className="status green lg">{flash}</p>}
       {mgr && <section className="panel"><div className="panel-head"><h2>Requests waiting</h2><span className="meta num">{(asks ?? []).length}</span></div><div className="panel-body">
         <ul className="rows">{(asks ?? []).map((a: any) => { const s: any = one(a.shifts); return <li key={a.id}><div className="row"><span className="grow">{(one(a.staff) as any)?.full_name}<span className="sub">{(one(s?.clients) as any)?.full_name} · {s && when(s.starts_at, s.ends_at)}</span></span>
