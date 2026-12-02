@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { me, isManager, mine, myOrg } from '@/lib/db'
 import { fl, unfl } from '@/lib/flash'
+import { logErr } from '@/lib/redact'
 import { UploadCard } from '@/components/UploadCard'
 import { PrintButton } from '@/components/PrintButton'
 import { day, docStatus, nextDue, worst, type Color } from '@/lib/readiness'
@@ -36,6 +37,12 @@ async function store(sb: Awaited<ReturnType<typeof me>>['sb'], binder: string, f
   return path
 }
 
+// A stored file whose record was not saved would sit in storage with nothing pointing to it (and may hold health information).
+async function drop(sb: Awaited<ReturnType<typeof me>>['sb'], path: string) {
+  const { error } = await sb.storage.from('evidence').remove([path])
+  if (error) logErr('evidence cleanup', error)
+}
+
 // Upload one or many documents; each becomes an item waiting for your label.
 async function upload(fd: FormData) {
   'use server'
@@ -43,12 +50,13 @@ async function upload(fd: FormData) {
   const binder = String(fd.get('binder'))
   const files = fd.getAll('files').filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20)
   for (const f of files) {
+    const path = await store(sb, binder, f)
     const { error } = await sb.from('requirements').insert({
       binder_id: Number(binder), title: files.length === 1 && v(fd, 'title') ? v(fd, 'title') : f.name.replace(/\.[^.]+$/, ''),
-      kind: v(fd, 'kind') ?? 'document', label: 'yellow', evidence_path: await store(sb, binder, f),
+      kind: v(fd, 'kind') ?? 'document', label: 'yellow', evidence_path: path,
       frequency_months: v(fd, 'frequency') ? Number(v(fd, 'frequency')) : null, due_on: v(fd, 'due_on'),
     })
-    if (error) tell(binder, `${f.name} was uploaded but not saved to the binder. Try again.`)
+    if (error) { await drop(sb, path); tell(binder, `${f.name} could not be saved to the binder. Try again.`) }
   }
   revalidatePath(`/binders/${binder}`)
   if (files.length) tell(binder, `${files.length} document${files.length > 1 ? 's' : ''} added. Label each one when you have checked it.`)
@@ -83,9 +91,11 @@ async function replace(fd: FormData) {
   const f = fd.get('file')
   if (!(f instanceof File) || !f.size) return
   const binder = String(fd.get('binder'))
-  const { error } = await sb.from('requirements').update({ evidence_path: await store(sb, binder, f), label: 'yellow' }).eq('id', String(fd.get('id')))
+  const path = await store(sb, binder, f)
+  const { error } = await sb.from('requirements').update({ evidence_path: path, label: 'yellow' }).eq('id', String(fd.get('id')))
+  if (error) { await drop(sb, path); tell(binder, 'The new file could not be saved to this item. Try again.') }
   revalidatePath(`/binders/${binder}`)
-  tell(binder, error ? 'The new file was uploaded but not saved to this item. Try again.' : 'File replaced. Label it when you have checked it.')
+  tell(binder, 'File replaced. Label it when you have checked it.')
 }
 
 async function setDue(fd: FormData) {
