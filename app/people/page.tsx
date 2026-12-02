@@ -36,7 +36,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
   }
   return (
     <>
-      <h1>Clients &amp; contractors</h1>
+      <header className="page-head"><div><h1>Clients &amp; contractors</h1></div></header>
       {err && <p role="alert" className="flash bad">{err.slice(0, 200)}</p>}
       {added && /^[0-9a-f-]{36}$/.test(added) && <p role="status" className="flash ok">Added {(name ?? 'client').slice(0, 80)}. <a href={`/people/${added}`}>Open the record</a></p>}
       <ClientDirectory clients={(clients ?? []).map(c => ({ ...c, review: status({ completed_on: 'x', due_on: c.next_review_on }).color }))}>

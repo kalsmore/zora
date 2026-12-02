@@ -17,11 +17,8 @@ export default async function Tlogs({ searchParams }: { searchParams: Promise<{ 
   const [{ data: rows }, { data: clients }] = await Promise.all([query, sb.from('clients').select('id,full_name').order('full_name')])
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-        <h1 style={{ margin: 0 }}>Zova-Logs</h1>
-        <Link className="work-action" href="/tlogs/new">New Zova-Log</Link>
-      </div>
-      <form className="row" style={{ margin: '1rem 0' }}>
+      <header className="page-head"><div><h1>Zova-Logs</h1><p>Visit notes and incident logs, with their review status.</p></div><Link className="work-action" href="/tlogs/new">New Zova-Log</Link></header>
+      <form className="work-tools" style={{ marginBottom: '1rem' }}>
         <label>Individual<select name="client" defaultValue={q.client ?? ''}><option value="">All</option>{(clients ?? []).map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></label>
         <label>Level<select name="level" defaultValue={q.level ?? ''}><option value="">All</option><option>High</option><option>Medium</option><option>Low</option></select></label>
         {isManager(m) && <label style={{ flexDirection: 'row', alignItems: 'center' }}><input type="checkbox" name="open" value="1" defaultChecked={!!q.open} /> Not reviewed</label>}

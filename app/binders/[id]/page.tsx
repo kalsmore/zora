@@ -146,7 +146,7 @@ export default async function Binder({ params, searchParams }: { params: Promise
   return (
     <>
       <BackLink href="/binders" label="All binders" />
-      <h1>Binder {b.number}: {b.title}</h1>
+      <header className="page-head"><div><h1>Binder {b.number}: {b.title}</h1></div></header>
       <p className="muted" style={{ marginTop: -14, marginBottom: 20 }}><Status color={color} /> · {ready} of {rows.length} ready · {b.approved_at ? `Approved ${new Date(b.approved_at).toLocaleDateString('en-US', { timeZone: 'America/Chicago' })}` : 'Approval pending'}</p>
       <div className="row noprint" style={{ marginBottom: 16 }}><form action={approveBinder}><input type="hidden" name="binder" value={id} /><button>Approve binder</button></form><PrintButton /></div>
 

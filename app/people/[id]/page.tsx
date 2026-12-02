@@ -53,7 +53,7 @@ export default async function Client({ params, searchParams }: { params: Promise
   return (
     <>
       <BackLink href="/people" label="Directory" />
-      <h1>{c.full_name}</h1>
+      <header className="page-head"><div><h1>{c.full_name}</h1></div></header>
       {err && <p role="alert" className="flash bad">{err.slice(0, 200)}</p>}
       {saved && <p role="status" className="flash ok">Saved.</p>}
       {discharged && <p role="status" className="flash ok">Client discharged. Records are kept.{Number(cleared) > 0 && ` ${Number(cleared)} upcoming visit${Number(cleared) === 1 ? ' was' : 's were'} removed from the schedule.`}</p>}

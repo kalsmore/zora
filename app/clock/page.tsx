@@ -77,7 +77,7 @@ export default async function Clock({ searchParams }: { searchParams: Promise<{ 
 
   return (
     <>
-      <h1>Clock in / out</h1>
+      <header className="page-head"><div><h1>Clock in / out</h1></div></header>
       <section className={`clock-hero${open ? ' on' : ''}`} aria-label="Clock status">
         <span className="state"><i aria-hidden />{open ? 'Clocked in' : shifts?.length ? 'Next visit today' : 'No scheduled visit'}</span>
         {open ? <Elapsed since={open.clock_in} /> : <LiveClock />}
