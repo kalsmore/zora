@@ -11,3 +11,8 @@ permission or attribution required (credited here anyway). Licence confirmed on 
 | care-walk-*  | https://unsplash.com/photos/2obyM4zYt3Y (caregiver assists elderly woman) | Age Cymru |
 
 Files were fetched from images.unsplash.com at 800 and 1600 px wide (WebP, plus a 1600 px JPEG fallback).
+
+Where they are used: `care-talk` on the sign-in panel; `care-smile` and `care-walk` on the welcome page; `care-smile` behind
+full-screen messages (`.auth`); `care-walk` behind the field app's next-visit card; `app/opengraph-image.jpg` (link preview)
+is `care-smile` cropped, with the brand overlay and logo added. `public/ui/*.svg` (aurora, network, care-scene, empty) are
+original artwork made for ZovaVera.

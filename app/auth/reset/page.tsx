@@ -70,7 +70,7 @@ export default async function Reset({ searchParams }: { searchParams: Promise<{ 
   }
   const welcome = q.welcome === '1'
   return (
-    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><b>Z</b>ZovaVera</div><div className="gr-access-fields">
+    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><img src="/brand/zovavera-rounded-512.png" alt="" width={38} height={38} />ZovaVera</div><div className="gr-access-fields">
       <h1>{welcome && ready ? 'Choose your password' : ready ? 'Choose a new password' : 'Reset your password'}</h1>
       <p>{welcome && ready ? `Your email is confirmed. Choose the password you will use to sign in as ${user!.email}.` : ready ? `For ${user!.email}. You will be signed out everywhere and asked to sign in with the new password.` : 'Press Continue to open your password reset. The link works once.'}</p>
       {q.error && <p role="alert" className="err">{MSG[q.error] ?? MSG.failed}</p>}

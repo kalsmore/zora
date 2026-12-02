@@ -1,13 +1,13 @@
 import Link from 'next/link'
-import { Leaf, ShieldCheck, Sparkles, FolderCheck } from 'lucide-react'
+import { ShieldCheck, Sparkles, FolderCheck } from 'lucide-react'
 import { demoOn } from '@/lib/demo'
 
-export const metadata = { title: { absolute: 'ZovaVera — Your entire business. One intelligent platform.' } }
+export const metadata = { title: { absolute: 'ZovaVera — Your entire agency. One intelligent platform.' } }
 
 export default function Welcome() {
   return (
     <div className="land">
-      <header><span className="fld-brand"><span className="brand-mark"><Leaf size={15} aria-hidden /></span>ZovaVera</span>
+      <header><span className="fld-brand"><img className="brand-mark" src="/brand/zovavera-rounded-512.png" alt="" width={28} height={28} />ZovaVera</span>
         <nav>{demoOn() && <Link href="/demo">Try the demo</Link>}<Link href="/start?mode=signin">Sign in</Link></nav></header>
       <section className="land-hero"><h1>Your entire agency.<br />One intelligent platform.</h1>
         <p>Scheduling, visits, compliance binders and an AI assistant that prepares the work and waits for your approval before it acts.</p>

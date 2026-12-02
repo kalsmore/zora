@@ -19,7 +19,7 @@ export default async function Mfa({ searchParams }: { searchParams: Promise<{ ne
   if (aal?.currentLevel === 'aal2') redirect(next)
   const enrolled = aal?.nextLevel === 'aal2'
   return (
-    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><b>Z</b>ZovaVera</div><div className="gr-access-fields">
+    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><img src="/brand/zovavera-rounded-512.png" alt="" width={38} height={38} />ZovaVera</div><div className="gr-access-fields">
       <h1>{enrolled ? 'Enter your sign-in code' : 'Set up two-step sign-in'}</h1>
       <p>{enrolled ? `Open your authenticator app and enter the code for ${user.email}.` : 'Your role can see client records, so signing in needs a code from your phone as well as your password. This takes about a minute.'}</p>
       <MfaPanel next={next} />

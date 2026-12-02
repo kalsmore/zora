@@ -12,7 +12,7 @@ export default async function NoAccess() {
     <div className="auth">
       <div className="card stack" style={{ gap: 12 }}>
         <h1 style={{ fontSize: '1.35rem' }}>You’re signed in, but not invited yet</h1>
-        <p style={{ color: 'var(--ink-2)' }}>{data.user?.email ? <>You signed in as <b>{data.user.email}</b>, which is not on the invite list.</> : 'This email is not on the invite list.'} Ask the owner or an admin to invite exactly this address in Settings → Invite a person. Then <form action="/auth/logout" method="post" style={{ display: 'inline' }}><button className="link">sign out</button></form> and sign in again.</p>
+        <div style={{ color: 'var(--ink-2)' }}>{data.user?.email ? <>You signed in as <b>{data.user.email}</b>, which is not on the invite list.</> : 'This email is not on the invite list.'} Ask the owner or an admin to invite exactly this address in Settings → Invite a person. Then <form action="/auth/logout" method="post" style={{ display: 'inline' }}><button className="link">sign out</button></form> and sign in again.</div>
       </div>
     </div>
   )

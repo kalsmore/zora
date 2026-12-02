@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 72" aria-hidden="true">
+  <!-- Small mark for empty states: a tidy folder linked into the care network, with the brand spark. Original artwork. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fd2ae"/><stop offset="1" stop-color="#7771c8"/></linearGradient></defs>
+  <ellipse cx="48" cy="64" rx="34" ry="5" fill="#161a32" fill-opacity=".06"/>
+  <path d="M18 22 a5 5 0 0 1 5 -5 h14 l6 6 h30 a5 5 0 0 1 5 5 v26 a5 5 0 0 1 -5 5 h-50 a5 5 0 0 1 -5 -5 Z" fill="#eef1fb" stroke="#c9cfe6" stroke-width="1.5"/>
+  <path d="M18 30 h60" stroke="#c9cfe6" stroke-width="1.5"/>
+  <g fill="none" stroke="url(#g)" stroke-width="1.6" stroke-linecap="round"><path d="M33 46 L46 39 L60 45"/></g>
+  <g fill="#161a32" fill-opacity=".55"><circle cx="33" cy="46" r="2.4"/><circle cx="46" cy="39" r="2.8"/><circle cx="60" cy="45" r="2.4"/></g>
+  <path d="M79 6 C 80 12, 82 14, 88 15 C 82 16, 80 18, 79 24 C 78 18, 76 16, 70 15 C 76 14, 78 12, 79 6 Z" fill="#3fd2ae"/>
+</svg>

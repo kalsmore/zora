@@ -59,7 +59,22 @@ Legend: `[x]` done and verified · `[~]` in progress · `[ ]` open · `[blocked]
       welcome photos equal height; feature cards 3-across instead of an orphaned third card (pre-existing);
       welcome header logo was invisible, a white leaf on a light page (pre-existing, `background: none` override).
 
+## Phase 5 — brand and imagery across the frontend (2026-12-02, branch `design/imagery-brand`)
+- [x] Real logo everywhere: welcome, field app, workspace and the four sign-in pages showed a leaf icon or a typed "Z";
+      the field app header still said "GR". Phone-briefing defaults no longer say "GR" or greet an unset owner as "Ayub".
+- [x] Photos (already-licensed set) behind full-screen messages (`.auth`: not invited, subscribe) and the field app's
+      next-visit card; dark overlay under all text. Original artwork: `public/ui/care-scene.svg` (404 and error pages),
+      `public/ui/empty.svg` (every empty state). Data pages unchanged.
+- [x] Link preview: `app/opengraph-image.jpg` (1200×630, 50 KB) + alt text, site description, `metadataBase` from `APP_URL`.
+- [x] Bug found by the visual check: `/no-access` put the sign-out `<form>` inside a `<p>` (hydration error, broken
+      sign-out). Fixed; 0 hydration errors after.
+- [x] Checked in Chrome at 1280 px and 375 px from the env-free copy: welcome, sign-in, no-access, 404, empty state,
+      field card; no failed requests. tsc 0, `npm test` 186/186.
+- [ ] More photos: sourcing was blocked in this session (automated Unsplash API access denied); needs an owner-approved source.
+
 ## Resume here after the Windows restart
+- 2026-12-02: Docker engine now starts (29.9.2). `supabase start` must run from an env-free copy of `supabase/` (the CLI
+  reads the root `.env.local` and failed to parse it). The first full start was stopped for low memory: free RAM first.
 1. Start Docker Desktop; `docker version` must show a Server.
 2. `npx supabase start` → note the anon and service keys from the output (local-only keys).
 3. Seed, start the env-free copy, `npm run e2e` (see `e2e/README.md`). Fix whatever `roles.spec.ts` finds, page by page.

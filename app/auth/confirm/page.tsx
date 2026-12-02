@@ -36,7 +36,7 @@ export default async function Confirm({ searchParams }: { searchParams: Promise<
   if (!q.token_hash) bad()
   const signup = q.type !== 'magiclink'
   return (
-    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><b>Z</b>ZovaVera</div><div className="gr-access-fields">
+    <div className="gr-access"><section className="gr-access-form"><div className="gr-wordmark"><img src="/brand/zovavera-rounded-512.png" alt="" width={38} height={38} />ZovaVera</div><div className="gr-access-fields">
       <h1>{signup ? 'Confirm your email' : 'Finish signing in'}</h1>
       <p>{signup ? 'Press Continue to confirm your address. Next you choose your password.' : 'Press Continue to sign in. The link works once.'}</p>
       <form action={confirm} className="stack" style={{ gap: 12 }}>

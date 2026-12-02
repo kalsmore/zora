@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { revalidatePath } from 'next/cache'
-import { Home, CalendarDays, MessageSquare, MoreHorizontal, Leaf, TriangleAlert, CheckCircle2 } from 'lucide-react'
+import { Home, CalendarDays, MessageSquare, MoreHorizontal, TriangleAlert, CheckCircle2 } from 'lucide-react'
 import { me, isManager, mine } from '@/lib/db'
 import { WeekStrip, Updates } from '@/components/HomeCards'
 import { dkey, dlabel, tm, initials } from '@/lib/ops'
@@ -55,7 +55,7 @@ export default async function Field({ searchParams }: { searchParams: Promise<{ 
   const top = { target: '_top' as const }
   return (
     <div className="fld">
-      <header className="fld-top"><span className="fld-brand"><span className="brand-mark"><Leaf size={15} aria-hidden /></span>GR</span>
+      <header className="fld-top"><span className="fld-brand"><img className="brand-mark" src="/brand/zovavera-rounded-512.png" alt="" width={28} height={28} />ZovaVera</span>
         <span className="fld-user"><span className="avatar" aria-hidden>{initials(who.name)}</span><span>{who.name}<small>{who.role}</small></span></span></header>
       <main className="fld-main">
         {tab === 'today' && (next ? <>

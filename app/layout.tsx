@@ -13,7 +13,7 @@ import { FormPending } from '@/components/FormPending'
 import { Suspense } from 'react'
 import { demoOn } from '@/lib/demo'
 
-export const metadata = { title: { default: 'ZovaVera', template: '%s · ZovaVera' }, appleWebApp: { capable: true, title: 'ZovaVera', statusBarStyle: 'default' as const } }
+export const metadata = { title: { default: 'ZovaVera', template: '%s · ZovaVera' }, description: 'Home care agency software: scheduling, visits, compliance binders and an AI assistant that waits for your approval.', ...(process.env.APP_URL ? { metadataBase: new URL(process.env.APP_URL) } : {}), openGraph: { siteName: 'ZovaVera', type: 'website' as const }, appleWebApp: { capable: true, title: 'ZovaVera', statusBarStyle: 'default' as const } }
 export const viewport = { themeColor: '#161a32' }
 export const dynamic = 'force-dynamic'
 

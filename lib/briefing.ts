@@ -290,9 +290,9 @@ export async function requestDemoBriefingCall() {
       headers: { Authorization: 'Bearer ' + env.RETELL_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from_number: env.RETELL_FROM_NUMBER, to_number: env.OWNER_PHONE,
         override_agent_id: env.RETELL_DEMO_AGENT_ID,
-        agent_override: { retell_llm: { begin_message: `Hey ${env.OWNER_FIRST_NAME ?? 'Ayub'}, how’s it going? It’s your ${env.ASSISTANT_BRAND ?? 'GR'} Assistant. Got a minute for your morning briefing?` } },
+        agent_override: { retell_llm: { begin_message: `Hey${env.OWNER_FIRST_NAME ? ' ' + env.OWNER_FIRST_NAME : ''}, how’s it going? It’s your ${env.ASSISTANT_BRAND ?? 'ZovaVera'} Assistant. Got a minute for your morning briefing?` } },
         retell_llm_dynamic_variables: {
-          first_name: env.OWNER_FIRST_NAME ?? 'Ayub', agency: env.AGENCY_NAME ?? 'Integrated Community Care', brand: env.ASSISTANT_BRAND ?? 'GR Management', briefing,
+          first_name: env.OWNER_FIRST_NAME ?? '', agency: env.AGENCY_NAME ?? 'Integrated Community Care', brand: env.ASSISTANT_BRAND ?? 'ZovaVera', briefing,
         } }),
       signal: AbortSignal.timeout(15000),
     })
