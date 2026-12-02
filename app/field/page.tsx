@@ -4,6 +4,7 @@ import { Home, CalendarDays, MessageSquare, MoreHorizontal, TriangleAlert, Check
 import { me, isManager, mine } from '@/lib/db'
 import { WeekStrip, Updates } from '@/components/HomeCards'
 import { dkey, dlabel, tm, initials } from '@/lib/ops'
+import { day, signedOff } from '@/lib/readiness'
 import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Today' }
@@ -33,7 +34,7 @@ export default async function Field({ searchParams }: { searchParams: Promise<{ 
   const tab = TABS.find((t) => t[0] === want)?.[0] ?? 'today'
   const { sb, me: m } = await me()
   const preview = isManager(m)
-  const now = new Date().toISOString()
+  const now = new Date().toISOString(), today = day(new Date()) // Chicago date
   // A manager previews the app as the first contractor who has an upcoming visit.
   let who = { id: m.id, name: m.full_name, role: 'Caregiver' }
   if (preview) {
@@ -85,7 +86,7 @@ export default async function Field({ searchParams }: { searchParams: Promise<{ 
           </section></> : <section className="fld-card"><h2>No upcoming visits</h2><p className="muted">Your schedule appears here as soon as the office publishes a shift.</p></section>)}
         {tab === 'today' && <div className="fld-extra"><WeekStrip own href="/field?tab=schedule" shifts={(shifts ?? []).filter((x: any) => Date.parse(x.starts_at) < Date.now() + 7 * 864e5)} /><Updates items={ups ?? []} /></div>}
         {tab === 'today' && !!todo?.length && <section className="fld-card"><h2>My training &amp; signatures</h2><ul className="rows">
-          {todo.map((r: any) => { const done = !!r.completed_on && !(r.due_on && r.due_on < now.slice(0, 10)); return <li key={r.id}><div className="row"><span className="grow">{r.title}<span className="sub">{done ? `Done ${r.completed_on}` : r.due_on ? `Due ${r.due_on}` : 'No due date'}</span></span>
+          {todo.map((r: any) => { const done = signedOff(r, today); return <li key={r.id}><div className="row"><span className="grow">{r.title}<span className="sub">{done ? `Done ${r.completed_on}` : r.due_on ? `Due ${r.due_on}` : 'No due date'}</span></span>
             {done ? <span className="pill ok"><CheckCircle2 size={12} aria-hidden /> Done</span>
               : (r.kind === 'signature' || r.kind === 'policy') && !preview ? <form action={sign}><input type="hidden" name="id" value={r.id} /><button className="sm">Read &amp; sign</button></form>
               : <span className="pill warn">{r.kind === 'training' ? 'Training due' : 'To do'}</span>}</div></li> })}

@@ -61,3 +61,8 @@ export const greeting = (now = new Date()) => {
   const h = Number(now.toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false }))
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
+
+// Signed for the current cycle: signed at all, and either not yet due again or signed on/after the due date
+// (a one-off item signed late stays signed; a yearly item whose next due date has passed needs signing again).
+export const signedOff = (r: { completed_on: string | null; due_on: string | null }, today: string) =>
+  !!r.completed_on && (!r.due_on || r.due_on >= today || r.completed_on >= r.due_on)
