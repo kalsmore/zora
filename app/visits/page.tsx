@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { me } from '@/lib/db'
-import { dkey, dlabel, tm, entriesFor, visitState, VLABEL, VTONE, type VState } from '@/lib/ops'
+import { dkey, dlabel, tm, chicagoDays, shiftDay, entriesFor, visitState, VLABEL, VTONE, type VState } from '@/lib/ops'
 
 export const metadata = { title: 'Visits' }
 
@@ -12,8 +12,7 @@ export default async function Visits({ searchParams }: { searchParams: Promise<{
   const r = RANGES.find((x) => x[0] === sp.r) ?? RANGES[1], q = (sp.q ?? '').trim().toLowerCase().slice(0, 60)
   const { sb } = await me()
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })
-  const day0 = new Date(Date.parse(today + 'T00:00:00Z') - r[2] * 864e5 + 6 * 36e5).toISOString()
-  const day1 = new Date(Date.parse(today + 'T00:00:00Z') + (r[2] + 1) * 864e5 + 6 * 36e5).toISOString()
+  const [day0, day1] = chicagoDays(shiftDay(today, -r[2]), shiftDay(today, r[2]))
   const { data } = await sb.from('shifts').select('id,starts_at,ends_at,staff(full_name),clients(full_name)').gte('starts_at', day0).lt('starts_at', day1).order('starts_at', { ascending: false }).limit(300)
   const ent = await entriesFor(sb, (data ?? []).map((x: any) => x.id))
   const all = (data ?? []).map((x: any) => ({ x, st: visitState(x, ent.get(x.id)) })).filter(({ x }) => !q || `${(x.clients as any)?.full_name} ${(x.staff as any)?.full_name}`.toLowerCase().includes(q))

@@ -13,6 +13,7 @@ import { brand } from '@/lib/brand'
 import { requestDemoBriefingCall, runBriefing } from '@/lib/briefing'
 import { runFullAudit } from '@/lib/agent'
 import { SubmitButton } from '@/components/SubmitButton'
+import { logErr } from '@/lib/redact'
 import { fl, unfl } from '@/lib/flash'
 import { demoOn } from '@/lib/demo'
 
@@ -35,7 +36,7 @@ async function auditNow() {
   if (m.role !== 'owner' && m.role !== 'admin') return
   const org = await myOrg(), a = await mine()
   let q: string
-  try { const msg = await runFullAudit(a, { org, pdf: true }); await runBriefing({ a, org, send: false }).catch(() => null); q = `audit=${fl(msg)}` } catch (e) { q = `audit=${fl('The audit could not finish: ' + (e as Error).message.slice(0, 120))}` }
+  try { const msg = await runFullAudit(a, { org, pdf: true }); await runBriefing({ a, org, send: false }).catch(() => null); q = `audit=${fl(msg)}` } catch (e) { logErr('full audit', e); q = `audit=${fl('The audit could not finish. Nothing was lost; try again in a few minutes.')}` }
   redirect(`/?${q}`)
 }
 
@@ -70,6 +71,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { sb, me: m } = await me()
   if (!isManager(m)) redirect('/field')
   const inIcc = await iccOnly()
+  const canAdmin = m.role === 'owner' || m.role === 'admin' // Settings is owner/admin only
   const { count: nClients } = await sb.from('clients').select('id', { count: 'exact', head: true })
   const sp = await searchParams, auditMsg = unfl(sp.audit)
   const preview = isManager(m) && sp.view === 'contractor'
@@ -155,7 +157,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {s.unverified && <p role="alert" className="err">Some checks could not load, so the items below may be incomplete. Reload the page. If this keeps happening, do not assume everything is fine.</p>}
       {nClients === 0 && <p role="status" className="status yellow lg">Your agency is new. <Link href="/setup">Finish setting up: add a client, invite your team, schedule a visit.</Link></p>}
       <header className="page-head">
-        <div><p className="dashboard-eyebrow">Agency overview</p><h1>{greeting()}, {first}</h1><p>{today} · {(await brand(sb)).agency}</p></div>
+        <div><p className="dashboard-eyebrow">Agency overview</p><h1>{greeting()}{m.full_name.endsWith(' owner') ? '' : `, ${first}`}</h1><p>{today} · {(await brand(sb)).agency}{m.full_name.endsWith(' owner') && <> · <Link href="/profile">Add your name</Link></>}</p></div>
         <div className="head-actions">{toggle}{(m.role === 'owner' || m.role === 'admin') && <form action={auditNow}><SubmitButton busy="Auditing everything… up to 60 s"><Sparkles size={15} aria-hidden /> Run full audit</SubmitButton></form>}{m.role === 'owner' && inIcc && <RequestBriefing request={callNow} />}</div>
       </header>
       {auditMsg && <p role="status" className="flash ok">{auditMsg}</p>}
@@ -281,7 +283,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             ['/clients', 'Clients & care plans', UserRound, 'Plans and review dates'], ['/employees', 'Employees', Users, 'Directory and workload'],
             ['/credentials', 'Credentials & training', BadgeCheck, 'Expiring and missing'], ['/authorizations', 'Authorizations', Scale, 'Approved hours and end dates'], ['/recruiting', 'Recruiting & requests', UserPlus, 'Hiring steps and documents'], ['/messages', 'Office messages', MessageSquare, 'Caregiver threads'],
             ['/announcements', 'Announcements', Megaphone, 'Team notices'], ['/family-updates', 'Family updates', HeartHandshake, 'Drafts for families'],
-          ] as const).map(([href, name, Icon, sub]) => (
+          ] as const).filter(([href]) => href !== '/settings' || canAdmin).map(([href, name, Icon, sub]) => (
             <Link key={href} href={href} className="module"><span className="ic"><Icon size={18} aria-hidden /></span><span className="t">{name}<small>{sub}</small></span><ChevronRight className="chev" size={16} aria-hidden /></Link>
           ))}
         </div></div>

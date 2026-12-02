@@ -3,7 +3,7 @@ import StaffDirectory from '@/components/StaffDirectory'
 import { Status } from '@/components/ui'
 import { redirect } from 'next/navigation'
 import { me, admin } from '@/lib/db'
-import { accessProblem } from '@/lib/access'
+import { accessProblem, invitableRoles } from '@/lib/access'
 import { fl, unfl } from '@/lib/flash'
 import { brand } from '@/lib/brand'
 import { sendInvite } from '@/lib/invite'
@@ -13,7 +13,6 @@ import { logAuth } from '@/lib/authlog'
 
 export const metadata = { title: 'Settings' }
 
-const ROLES = ['owner', 'admin', 'office', 'rn', 'contractor']
 
 async function adminOnly() {
   const x = await me()
@@ -25,7 +24,7 @@ async function invite(fd: FormData) {
   'use server'
   const { sb, me: m } = await adminOnly()
   const email = String(fd.get('email')).toLowerCase().trim(), full_name = String(fd.get('full_name')).trim(), role = String(fd.get('role'))
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !ROLES.includes(role) || (role === 'owner' && m.role !== 'owner')) redirect('/settings?invite=bad#invite-staff')
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !invitableRoles(m.role).includes(role)) redirect('/settings?invite=bad#invite-staff')
   // A login belongs to one agency. If the address is already staff elsewhere, an invite here could never be claimed.
   const { data: elsewhere } = await admin().from('staff').select('id').ilike('email', escLike(email)).neq('org_id', m.org_id).limit(1)
   if (elsewhere?.length) redirect('/settings?invite=taken#invite-staff')
@@ -161,7 +160,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <form action={invite} className="row">
             <label>Name<input name="full_name" required /></label>
             <label>Gmail or Outlook email<input name="email" type="email" required autoComplete="off" placeholder="name@gmail.com" /></label>
-            <label>Role<select name="role" defaultValue="contractor">{ROLES.map((r) => <option key={r}>{r}</option>)}</select></label>
+            <label>Role<select name="role" defaultValue="contractor">{invitableRoles(viewer.role).map((r) => <option key={r}>{r}</option>)}</select></label>
             <button>Invite</button>
           </form>
           <ul className="list">{(invites ?? []).filter((i) => !joined.has(i.email)).map((i) => <li key={i.email}><Status color="yellow" label="Invited" /> {i.full_name} · {i.email} · {i.role}<form action={resend} style={{ display: 'inline', marginLeft: 8 }}><input type="hidden" name="email" value={i.email} /><button className="ghost">Resend</button></form><form action={revokeInvite} style={{ display: 'inline', marginLeft: 8 }}><input type="hidden" name="email" value={i.email} /><button className="ghost">Cancel invite</button></form></li>)}</ul>

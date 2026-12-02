@@ -8,6 +8,7 @@ import { runAgent, runFullAudit, AUTO_OK, NEVER_AUTO, scanBinderPdfs, sendDigest
 import { runBriefing } from '@/lib/briefing'
 import { UploadCard } from '@/components/UploadCard'
 import { SelfTest } from '@/components/SelfTest'
+import { logErr } from '@/lib/redact'
 import { fl, unfl } from '@/lib/flash'
 import { runSelfTest } from '@/lib/selftest'
 import { SubmitButton } from '@/components/SubmitButton'
@@ -29,7 +30,7 @@ async function run() {
   'use server'
   await guard()
   let q = ''
-  try { q = `n=${await runAgent(await mine())}` } catch (e) { q = `err=${fl((e as Error).message.slice(0, 160))}` }
+  try { q = `n=${await runAgent(await mine())}` } catch (e) { logErr('agent run', e); q = `err=${fl('The agent could not finish this run. Try again in a few minutes.')}` }
   redirect(`/agent?${q}`)
 }
 
@@ -37,7 +38,7 @@ async function audit() {
   'use server'
   const m = await guard(), a = await mine()
   let q = ''
-  try { const msg = await runFullAudit(a, { org: m.org_id, pdf: true }); await runBriefing({ a, org: m.org_id, send: false }).catch(() => null); q = `msg=${fl(msg)}` } catch (e) { q = `err=${fl((e as Error).message.slice(0, 160))}` }
+  try { const msg = await runFullAudit(a, { org: m.org_id, pdf: true }); await runBriefing({ a, org: m.org_id, send: false }).catch(() => null); q = `msg=${fl(msg)}` } catch (e) { logErr('full audit', e); q = `err=${fl('The audit could not finish. Nothing was lost; try again in a few minutes.')}` }
   redirect(`/agent?${q}`)
 }
 
@@ -50,7 +51,7 @@ async function selfTest() {
 async function digestNow() {
   'use server'
   const m = await guard()
-  redirect(`/agent?msg=${fl(await sendDigest(await mine(), m.org_id).catch((e) => (e as Error).message.slice(0, 120)))}`)
+  redirect(`/agent?msg=${fl(await sendDigest(await mine(), m.org_id).catch((e) => { logErr('digest', e); return 'The digest could not be sent. Try again later.' }))}`)
 }
 
 async function setMode(fd: FormData) {
@@ -101,7 +102,7 @@ async function summarizeNow() {
   'use server'
   await guard()
   let q = ''
-  try { await writeSummary(await mine(), { ms: 40_000, dedupe: `manual:${new Date().toISOString().slice(0, 16)}` }); q = `msg=${fl('Summary written. It is at the top of the supervisor notes.')}` } catch (e) { q = `err=${fl((e as Error).message.slice(0, 160))}` }
+  try { await writeSummary(await mine(), { ms: 40_000, dedupe: `manual:${new Date().toISOString().slice(0, 16)}` }); q = `msg=${fl('Summary written. It is at the top of the supervisor notes.')}` } catch (e) { logErr('supervisor summary', e); q = `err=${fl('The summary could not be written. Try again in a few minutes.')}` }
   redirect(`/agent?${q}`)
 }
 

@@ -1,7 +1,8 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { fl, unfl } from '@/lib/flash'
-import { me, isManager } from '@/lib/db'
+import { me, isManager, mine } from '@/lib/db'
+import { cancelVisit } from '@/lib/visits'
 import Link from 'next/link'
 import { chicagoToISO, fmt } from '@/lib/readiness'
 import { weekDays, dayStartISO, shiftDay, dkey, dlabel, tm, initials, entriesFor, visitState, VLABEL, VTONE } from '@/lib/ops'
@@ -30,14 +31,15 @@ async function add(fd: FormData) {
 
 async function remove(fd: FormData) {
   'use server'
-  const { sb, me: m } = await me()
+  const { me: m } = await me()
   if (!isManager(m)) return
-  await sb.from('shifts').delete().eq('id', String(fd.get('id')))
+  const why = await cancelVisit(await mine(), String(fd.get('id')))
   revalidatePath('/schedule')
+  redirect(why ? `/schedule?err=${fl(why)}` : `/schedule?done=${fl('Visit cancelled and the caregiver was told. You can undo this on the Coverage page.')}`)
 }
 
-export default async function Schedule({ searchParams }: { searchParams: Promise<{ w?: string; err?: string; ok?: string; v?: string; q?: string; s?: string; o?: string }> }) {
-  const sp = await searchParams, err = unfl(sp.err)
+export default async function Schedule({ searchParams }: { searchParams: Promise<{ w?: string; err?: string; done?: string; ok?: string; v?: string; q?: string; s?: string; o?: string }> }) {
+  const sp = await searchParams, err = unfl(sp.err), done = unfl(sp.done)
   const off = Math.max(-26, Math.min(26, Number(sp.w) || 0)), view = sp.v === 'day' || sp.v === 'list' ? sp.v : 'week', qq = (sp.q ?? '').trim().toLowerCase().slice(0, 60), st = ['scheduled', 'done', 'missed'].includes(sp.s ?? '') ? sp.s! : '', dayOff = Math.max(-60, Math.min(60, Number(sp.o) || 0))
   const { sb, me: m } = await me()
   const mgr = isManager(m)
@@ -89,6 +91,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         ) : <p className="empty" style={{ margin: 16 }}>{qq || st ? 'No visits match this filter.' : 'Nothing scheduled this week.'}</p>}
       </section>}
       {err && <p role="alert" className="err">{err}</p>}
+      {done && <p role="status" className="status green lg">{done}</p>}
       {sp.ok && <p role="status" className="status green lg">Visit added.</p>}
       {mgr && (
         <section className="card" style={{ marginBottom: '1rem' }}>

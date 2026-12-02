@@ -5,10 +5,11 @@ import { me, isManager } from '@/lib/db'
 import { chicagoToISO } from '@/lib/readiness'
 import { fl, unfl } from '@/lib/flash'
 import { sendInvite } from '@/lib/invite'
+import { invitableRoles } from '@/lib/access'
 
 export const metadata = { title: 'Set up your agency' }
 
-const ROLES: [string, string][] = [['contractor', 'Caregiver'], ['rn', 'Nurse (RN)'], ['office', 'Office staff'], ['admin', 'Admin']]
+const LABEL: Record<string, string> = { contractor: 'Caregiver', rn: 'Nurse (RN)', office: 'Office staff', admin: 'Admin', owner: 'Owner' }
 const back = (msg: string, ok = false) => redirect(`/setup?${ok ? 'ok' : 'err'}=${fl(msg)}`)
 
 async function mgr() {
@@ -30,9 +31,10 @@ async function addClient(fd: FormData) {
 
 async function addPerson(fd: FormData) {
   'use server'
-  const { sb } = await mgr()
+  const { sb, me: m } = await mgr()
   const email = String(fd.get('email') ?? '').trim().toLowerCase(), full_name = String(fd.get('full_name') ?? '').trim().slice(0, 120), role = String(fd.get('role'))
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !full_name || !ROLES.some(([r]) => r === role)) back('Enter their name, a valid email and a role.')
+  if (!invitableRoles(m.role).length) back('Only the owner or an admin can invite people.')
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !full_name || !invitableRoles(m.role).includes(role)) back('Enter their name, a valid email and a role.')
   const { error } = await sb.from('invites').upsert({ email, full_name, role })
   if (error) back('The invitation could not be saved. Try again.')
   const sent = await sendInvite(email, full_name)
@@ -54,7 +56,7 @@ async function addVisit(fd: FormData) {
 
 export default async function Setup({ searchParams }: { searchParams: Promise<{ err?: string; ok?: string }> }) {
   const sp = await searchParams, err = unfl(sp.err), ok = unfl(sp.ok)
-  const { sb } = await mgr()
+  const { sb, me: m } = await mgr(), roles = invitableRoles(m.role)
   const [{ data: clients }, { data: staff }, { data: invites }, { count: shifts }] = await Promise.all([
     sb.from('clients').select('id,full_name').eq('active', true).order('full_name'),
     sb.from('staff').select('id,full_name,role').eq('active', true).order('full_name'),
@@ -77,9 +79,10 @@ export default async function Setup({ searchParams }: { searchParams: Promise<{ 
         {!!clients?.length && <p className="muted">Added: {clients.map((c) => c.full_name).join(', ')}</p>}
       </Step>
       <Step i={1} title="Invite your team" hint="Caregivers, nurses and office staff get an email and sign in with it. Add as many as you like, one at a time.">
-        <form action={addPerson} className="row"><label>Name<input name="full_name" required maxLength={120} autoComplete="off" /></label><label>Email<input type="email" name="email" required autoComplete="off" /></label>
-          <label>Role<select name="role" defaultValue="contractor">{ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}</select></label><button>Send invitation</button></form>
-        {!!invites?.length && <p className="muted">{invites.length} invitation{invites.length > 1 ? 's' : ''} waiting. Manage them under <Link href="/settings#invite-staff">Settings</Link>.</p>}
+        {roles.length ? <form action={addPerson} className="row"><label>Name<input name="full_name" required maxLength={120} autoComplete="off" /></label><label>Email<input type="email" name="email" required autoComplete="off" /></label>
+          <label>Role<select name="role" defaultValue="contractor">{roles.map((r) => <option key={r} value={r}>{LABEL[r]}</option>)}</select></label><button>Send invitation</button></form>
+          : <p className="muted">Only the owner or an admin can invite people. Ask them to add your team.</p>}
+        {!!invites?.length && <p className="muted">{invites.length} invitation{invites.length > 1 ? 's' : ''} waiting.{roles.length > 0 && <> Manage them under <Link href="/settings#invite-staff">Settings</Link>.</>}</p>}
       </Step>
       <Step i={2} title="Schedule a first visit" hint="Pick a client and a person. You can repeat visits weekly from the Schedule page.">
         {clients?.length && staff?.length ? (

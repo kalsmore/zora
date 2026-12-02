@@ -11,3 +11,10 @@ export function accessProblem(actor: P, target: P & { active: boolean }, activeO
   if (losesOwner && activeOwners <= 1) return 'There must always be one active owner.'
   return null
 }
+
+// Roles a person may invite. Same rule as above: only an owner gives out owner or admin; office, RN and contractors invite nobody.
+export function invitableRoles(role: string): string[] {
+  if (role === 'owner') return ['contractor', 'rn', 'office', 'admin', 'owner']
+  if (role === 'admin') return ['contractor', 'rn', 'office']
+  return []
+}

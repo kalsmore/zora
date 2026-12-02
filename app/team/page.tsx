@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { me, isManager, mine } from '@/lib/db'
+import { fl, unfl } from '@/lib/flash'
 
 export const metadata = { title: 'Account management' }
 
@@ -40,17 +41,19 @@ async function startOnboarding(fd: FormData) {
   if (!b) {
     const { data: top } = await a.from('binders').select('number').order('number', { ascending: false }).limit(1).maybeSingle()
     const made = await a.from('binders').insert({ number: (top?.number ?? 0) + 1, title: 'Orientation & Onboarding' }).select('id').single()
-    if (made.error) throw new Error('The Orientation binder could not be created.')
+    if (made.error) redirect(`/team?err=${fl('The Orientation binder could not be created, so onboarding did not start. Try again.')}`)
     b = made.data
   }
   const { data: have } = await a.from('requirements').select('title').eq('assignee_id', id) // any binder, so nothing is assigned twice
   const done = new Set((have ?? []).map((r) => r.title)), due = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10)
   const rows = STEPS.filter(([t]) => !done.has(t)).map(([title, kind]) => ({ binder_id: b!.id, title, kind, assignee_id: id, due_on: due, label: 'yellow' }))
-  if (rows.length) { const { error } = await a.from('requirements').insert(rows); if (error) throw new Error('The onboarding checklist was not saved.') }
+  if (rows.length) { const { error } = await a.from('requirements').insert(rows); if (error) redirect(`/team?err=${fl('The onboarding checklist was not saved. Try again.')}`) }
   revalidatePath('/team'); revalidatePath('/credentials')
+  redirect(`/team?ok=${fl(rows.length ? `Onboarding started: ${rows.length} item${rows.length > 1 ? 's' : ''} assigned, due in 14 days.` : 'Onboarding was already started for this person.')}`)
 }
 
-export default async function Team() {
+export default async function Team({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+  const sp = await searchParams, ok = unfl(sp.ok), err = unfl(sp.err)
   const { sb, me: m } = await me()
   if (!isManager(m)) redirect('/')
   const [{ data: staff }, { data: invites }] = await Promise.all([
@@ -62,6 +65,8 @@ export default async function Team() {
     <div className="stack">
       <header className="page-head"><div><h1>Account management</h1><p>Who can sign in, and what each role can see.</p></div>
         {canInvite && <Link href="/settings#invite-staff"><button>Invite a person</button></Link>}</header>
+      {err && <p role="alert" className="err">{err}</p>}
+      {ok && <p role="status" className="status green lg">{ok}</p>}
       <div className="grid">
         <section className="panel"><div className="panel-head"><h2>Team directory</h2><span className="meta num">{staff?.length ?? 0} people</span></div><div className="panel-body">
           <ul className="rows">{(staff ?? []).map((p) => <li key={p.id}><div className="row"><span className="grow">{p.full_name}<span className="sub">{p.email}</span></span><span className="muted">{p.role}{p.active ? '' : ' · inactive'}</span>{canInvite && p.role === 'contractor' && <form action={setCity} className="row"><input type="hidden" name="id" value={p.id} /><input name="city" defaultValue={(p as any).city ?? ''} placeholder="Home town" aria-label={`Home town for ${p.full_name}`} style={{ width: 120 }} /><button className="ghost sm">Save</button></form>}{canInvite && p.role !== 'owner' && <form action={startOnboarding}><input type="hidden" name="id" value={p.id} /><button className="ghost" title="Adds the 7-step new-hire checklist, due in 14 days">Start onboarding</button></form>}</div></li>)}</ul>

@@ -42,7 +42,7 @@ export function UploadCard({ title = 'Upload files', hint = 'PDF only, up to 25 
       } catch (err) { set(i, 'error', (err as Error).message.slice(0, 80)) }
     }
     setBusy(false)
-    if (saved) router.push(`/binders/${binder}?note=${encodeURIComponent(`Saved ${saved} file(s). The AI's findings are below.`)}`)
+    if (saved) router.push(`/binders/${binder}?saved=${saved}`)
     else router.refresh()
   }
 

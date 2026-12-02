@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { me, isManager, one } from '@/lib/db'
 import { fl, unfl } from '@/lib/flash'
 import { periodStart, periodEnd, splitHours, hm } from '@/lib/pay'
+import { chicagoDays } from '@/lib/ops'
 import { Status } from '@/components/ui'
 
 export const metadata = { title: 'My time' }
@@ -34,7 +35,7 @@ export default async function MyTime({ searchParams }: { searchParams: Promise<{
   const flash = unfl((await searchParams).msg)
   const { sb, me: m } = await me()
   const start = periodStart(), end = periodEnd(start)
-  const from = new Date(`${start}T06:00:00Z`).toISOString(), to = new Date(Date.parse(`${end}T06:00:00Z`) + 864e5).toISOString()
+  const [from, to] = chicagoDays(start, end)
   const [{ data: rows }, { data: sheet }, { data: pending }] = await Promise.all([
     sb.from('time_entries').select('id,clock_in,clock_out,unscheduled_reason,clients(full_name)').eq('staff_id', m.id).gte('clock_in', from).lt('clock_in', to).order('clock_in', { ascending: false }),
     sb.from('timesheets').select('status,submitted_at').eq('staff_id', m.id).eq('period_start', start).maybeSingle(),

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { me, isManager, mine, myOrg } from '@/lib/db'
+import { fl, unfl } from '@/lib/flash'
 import { UploadCard } from '@/components/UploadCard'
 import { PrintButton } from '@/components/PrintButton'
 import { day, docStatus, nextDue, worst, type Color } from '@/lib/readiness'
@@ -21,13 +22,16 @@ async function mgr() {
   return x
 }
 
+// Problems go back to the page as a signed message instead of the crash page.
+const tell = (binder: string, msg: string): never => redirect(`/binders/${binder}?note=${fl(msg)}`)
+
 async function store(sb: Awaited<ReturnType<typeof me>>['sb'], binder: string, f: File) {
-  if (f.size > MAX) throw new Error('File over 25 MB')
+  if (f.size > MAX) tell(binder, `${f.name} is over 25 MB. Nothing more was uploaded.`)
   const type = await sniff(f)
-  if (!type) throw new Error('That file type is not allowed')
+  if (!type) tell(binder, `${f.name} is not a PDF, Word, Excel or image file. Nothing more was uploaded.`)
   const path = `${await myOrg()}/${binder}/${randomUUID()}-${f.name.replace(/[^\w.-]/g, '_')}`
-  const { error } = await sb.storage.from('evidence').upload(path, f, { contentType: type })
-  if (error) throw new Error('Upload failed')
+  const { error } = await sb.storage.from('evidence').upload(path, f, { contentType: type! })
+  if (error) tell(binder, `${f.name} could not be uploaded. Try again.`)
   return path
 }
 
@@ -38,13 +42,15 @@ async function upload(fd: FormData) {
   const binder = String(fd.get('binder'))
   const files = fd.getAll('files').filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20)
   for (const f of files) {
-    await sb.from('requirements').insert({
+    const { error } = await sb.from('requirements').insert({
       binder_id: Number(binder), title: files.length === 1 && v(fd, 'title') ? v(fd, 'title') : f.name.replace(/\.[^.]+$/, ''),
       kind: v(fd, 'kind') ?? 'document', label: 'yellow', evidence_path: await store(sb, binder, f),
       frequency_months: v(fd, 'frequency') ? Number(v(fd, 'frequency')) : null, due_on: v(fd, 'due_on'),
     })
+    if (error) tell(binder, `${f.name} was uploaded but not saved to the binder. Try again.`)
   }
   revalidatePath(`/binders/${binder}`)
+  if (files.length) tell(binder, `${files.length} document${files.length > 1 ? 's' : ''} added. Label each one when you have checked it.`)
 }
 
 // A required item with no file yet (shows red until uploaded and labeled).
@@ -76,8 +82,9 @@ async function replace(fd: FormData) {
   const f = fd.get('file')
   if (!(f instanceof File) || !f.size) return
   const binder = String(fd.get('binder'))
-  await sb.from('requirements').update({ evidence_path: await store(sb, binder, f), label: 'yellow' }).eq('id', String(fd.get('id')))
+  const { error } = await sb.from('requirements').update({ evidence_path: await store(sb, binder, f), label: 'yellow' }).eq('id', String(fd.get('id')))
   revalidatePath(`/binders/${binder}`)
+  tell(binder, error ? 'The new file was uploaded but not saved to this item. Try again.' : 'File replaced. Label it when you have checked it.')
 }
 
 async function setDue(fd: FormData) {
@@ -106,9 +113,10 @@ const LABELS: [Color, string][] = [['green', 'Ready'], ['yellow', 'Needs attenti
 
 export const maxDuration = 120
 
-export default async function Binder({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ doc?: string; reviewed?: string; note?: string }> }) {
+export default async function Binder({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ doc?: string; reviewed?: string; note?: string; saved?: string }> }) {
   const { id } = await params
-  const { doc, reviewed, note } = await searchParams
+  const { doc, reviewed, note: rawNote, saved } = await searchParams, nSaved = Math.min(Number(saved) || 0, 100)
+  const note = unfl(rawNote) ?? (nSaved > 0 ? `Saved ${nSaved} file${nSaved > 1 ? 's' : ''}. The AI's findings are below.` : undefined)
   const { sb } = await mgr()
   const [{ data: b }, { data: reqs }, { data: staff }] = await Promise.all([
     sb.from('binders').select('*').eq('id', id).single(),
@@ -131,7 +139,7 @@ export default async function Binder({ params, searchParams }: { params: Promise
       <p className="muted" style={{ marginTop: -14, marginBottom: 20 }}><Status color={color} /> · {ready} of {rows.length} ready · {b.approved_at ? `Approved ${new Date(b.approved_at).toLocaleDateString('en-US', { timeZone: 'America/Chicago' })}` : 'Approval pending'}</p>
       <div className="row noprint" style={{ marginBottom: 16 }}><form action={approveBinder}><input type="hidden" name="binder" value={id} /><button>Approve binder</button></form><PrintButton /></div>
 
-      {note && <p role="status" className="flash ok">{note.slice(0, 200)}</p>}
+      {note && <p role="status" className="flash ok">{note}</p>}
       {reviewed && !revs?.length && <p role="status" className="muted">Saved. The AI is not set up to read PDFs yet, so no review ran.</p>}
       {!!revs?.length && <section className="card" style={{ marginBottom: '1rem' }}><h2>AI review</h2>
         {revs.map((r: any, i: number) => <div key={i} style={{ marginTop: i ? '.75rem' : 0 }}><strong>{String(r.title).replace(/^Binder \d+: /, '')}</strong>

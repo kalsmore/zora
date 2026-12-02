@@ -1,7 +1,17 @@
 import { redirect } from 'next/navigation'
-import { me } from '@/lib/db'
+import { me, mine } from '@/lib/db'
 
-export const metadata = { title: 'Text alerts' }
+export const metadata = { title: 'My profile' }
+
+// Your name as the team sees it. Only your own row, in your own agency.
+async function rename(fd: FormData) {
+  'use server'
+  const { me: m } = await me()
+  const full_name = String(fd.get('full_name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 120)
+  if (full_name.length < 2) redirect('/profile?error=name')
+  const { error } = await (await mine()).from('staff').update({ full_name }).eq('id', m.id)
+  redirect(error ? '/profile?error=1' : '/profile?saved=1')
+}
 
 async function save(fd: FormData) {
   'use server'
@@ -18,9 +28,17 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const { data } = await sb.from('staff').select('phone,sms_consent_at').eq('id', m.id).maybeSingle()
   return (
     <>
-      <h1>Text alerts</h1>
+      <h1>My profile</h1>
       {q.saved && <p role="status" className="ok">Saved.</p>}
-      {q.error && <p role="alert" className="err">{q.error === 'phone' ? 'Enter a 10-digit US mobile number.' : 'Could not save. Try again.'}</p>}
+      {q.error && <p role="alert" className="err">{q.error === 'phone' ? 'Enter a 10-digit US mobile number.' : q.error === 'name' ? 'Enter your full name.' : 'Could not save. Try again.'}</p>}
+      <section className="card" style={{ maxWidth: 520, marginBottom: 16 }}>
+        <h2>Your name</h2>
+        <form action={rename} className="stack">
+          <label>Full name<input name="full_name" required minLength={2} maxLength={120} autoComplete="name" defaultValue={m.full_name} /></label>
+          <button>Save name</button>
+        </form>
+      </section>
+      <h2>Text alerts</h2>
       <section className="card" style={{ maxWidth: 520 }}>
         <form action={save} className="stack">
           <label>Mobile number<input name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={data?.phone ?? ''} placeholder="612 555 0123" /></label>

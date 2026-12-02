@@ -20,6 +20,8 @@ export function weekDays(offset = 0): string[] {
 }
 export const dayStartISO = (key: string) => chicagoToISO(key + 'T00:00')
 export const shiftDay = (key: string, n: number) => { const d = new Date(key + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+// From local midnight of the first day to local midnight after the last day, daylight saving included.
+export const chicagoDays = (first: string, last: string) => [dayStartISO(first), dayStartISO(shiftDay(last, 1))]
 
 export async function entriesFor(sb: any, ids: string[]) {
   if (!ids.length) return new Map<string, { clock_out: string | null }>()

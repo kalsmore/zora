@@ -5,6 +5,7 @@ import { me, isManager, mine } from '@/lib/db'
 import { fl, unfl } from '@/lib/flash'
 import { chicagoToISO } from '@/lib/readiness'
 import { notifyAssigned } from '@/lib/agent'
+import { cancelVisit } from '@/lib/visits'
 import { dkey, dlabel, tm, entriesFor, visitState } from '@/lib/ops'
 
 export const metadata = { title: 'Coverage' }
@@ -61,14 +62,11 @@ async function edit(fd: FormData) {
 
 async function remove(fd: FormData) {
   'use server'
-  const { sb } = await mgr()
-  const id = String(fd.get('id'))
-  const { data: used } = await sb.from('time_entries').select('id').eq('shift_id', id).limit(1)
-  if (used?.length) back('Someone already clocked in for this visit, so it cannot be deleted.')
-  const { data: row } = await sb.from('shifts').select('id,client_id,staff_id,starts_at,ends_at').eq('id', id).maybeSingle()
-  if (row) await (await mine()).from('undo_log').insert({ kind: 'shift_deleted', shift_id: id, data: row })
-  await sb.from('shifts').delete().eq('id', id)
-  revalidatePath('/coverage'); back(undefined, 'Visit deleted. You can undo this under Recently changed.')
+  await mgr()
+  const why = await cancelVisit(await mine(), String(fd.get('id')))
+  revalidatePath('/coverage')
+  if (why) back(why)
+  back(undefined, 'Visit deleted and the caregiver was told. You can undo this under Recently changed.')
 }
 
 // Puts a deleted or reassigned visit back the way it was (within 7 days). Never double-books: if the old caregiver is no longer free, the visit comes back open.

@@ -54,12 +54,16 @@ export default async function OpenShifts({ searchParams }: { searchParams: Promi
   const flash = unfl((await searchParams).msg)
   const { sb, me: m } = await me()
   const mgr = isManager(m)
-  const [{ data: open }, { data: mine }, { data: asks }] = await Promise.all([
-    sb.from('shifts').select('id,starts_at,ends_at,clients(full_name)').is('staff_id', null).gte('starts_at', new Date().toISOString()).lte('starts_at', new Date(Date.now() + 21 * 864e5).toISOString()).order('starts_at'),
+  const [{ data: open }, { data: myReqs }, { data: asks }] = await Promise.all([
+    sb.from('shifts').select('id,client_id,starts_at,ends_at,clients(full_name)').is('staff_id', null).gte('starts_at', new Date().toISOString()).lte('starts_at', new Date(Date.now() + 21 * 864e5).toISOString()).order('starts_at'),
     sb.from('shift_requests').select('shift_id,status').eq('staff_id', m.id),
     mgr ? sb.from('shift_requests').select('id,shifts(starts_at,ends_at,clients(full_name)),staff(full_name)').eq('status', 'pending').order('created_at') : Promise.resolve({ data: [] as any[] }),
   ])
-  const my = new Map((mine ?? []).map((r) => [r.shift_id, r.status]))
+  const my = new Map((myReqs ?? []).map((r) => [r.shift_id, r.status]))
+  // Caregivers only see names of clients they already serve. Everyone sees the type of care, read for this agency only.
+  const ids = [...new Set((open ?? []).map((s: any) => s.client_id).filter(Boolean))]
+  const { data: kinds } = ids.length ? await (await mine()).from('clients').select('id,service_type').in('id', ids) : { data: [] as any[] }
+  const svc = new Map((kinds ?? []).map((c: any) => [c.id, c.service_type as string | null]))
   return (
     <div className="stack">
       <header className="page-head"><div><h1>Open shifts</h1><p>Visits nobody has yet. Ask for one and a manager decides.</p></div>{mgr && <Link href="/coverage"><button className="ghost">Coverage tools</button></Link>}</header>
@@ -72,7 +76,7 @@ export default async function OpenShifts({ searchParams }: { searchParams: Promi
         {!asks?.length && <p className="empty">No requests waiting.</p>}
       </div></section>}
       <section className="panel"><div className="panel-head"><h2>Available in the next 3 weeks</h2><span className="meta num">{(open ?? []).length}</span></div><div className="panel-body">
-        <ul className="rows">{(open ?? []).map((s: any) => { const st = my.get(s.id); return <li key={s.id}><div className="row"><span className="grow">{(one(s.clients) as any)?.full_name}<span className="sub">{when(s.starts_at, s.ends_at)}</span></span>
+        <ul className="rows">{(open ?? []).map((s: any) => { const st = my.get(s.id); return <li key={s.id}><div className="row"><span className="grow">{(one(s.clients) as any)?.full_name ?? `${svc.get(s.client_id) || 'Home care'} visit`}<span className="sub">{when(s.starts_at, s.ends_at)}{!(one(s.clients) as any)?.full_name && ' · Client details are shared once you are approved'}</span></span>
           {st === 'pending' ? <Status color="yellow" label="Requested" /> : st === 'declined' ? <Status color="red" label="Declined" /> : <form action={ask}><input type="hidden" name="id" value={s.id} /><button className="sm">Request this shift</button></form>}</div></li> })}</ul>
         {!open?.length && <p className="empty">No open shifts right now. New ones appear here when the office posts them.</p>}
       </div></section>
