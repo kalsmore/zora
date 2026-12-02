@@ -1,14 +1,15 @@
 // Seeds a LOCAL Supabase (supabase start) with one synthetic agency and one account per role, for the browser tests.
-// Refuses to run against anything but localhost. Passwords and authenticator secrets are random per run and stored only
+// Refuses production: runs on a local Supabase, or on a hosted test project named in E2E_ALLOW_PROJECT (lib/e2eguard.ts). Passwords and authenticator secrets are random per run and stored only
 // in e2e/.state.json (git-ignored). All names are invented; no real people, clients or health data.
 //   E2E_SUPABASE_URL=http://127.0.0.1:54321 E2E_SERVICE_ROLE_KEY=... E2E_ANON_KEY=... npx tsx e2e/seed.ts
 import { createClient } from '@supabase/supabase-js'
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { totp } from './totp'
+import { seedTarget } from '../lib/e2eguard'
 
 const URL = process.env.E2E_SUPABASE_URL ?? '', SRV = process.env.E2E_SERVICE_ROLE_KEY ?? '', ANON = process.env.E2E_ANON_KEY ?? ''
-if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(URL)) throw new Error('e2e seed runs against a local Supabase only')
+seedTarget(URL, process.env.E2E_ALLOW_PROJECT, process.env.E2E_PROD_SUPABASE_URL) // local, or a named hosted TEST project; never production (lib/e2eguard.ts)
 if (!SRV || !ANON) throw new Error('E2E_SERVICE_ROLE_KEY and E2E_ANON_KEY are required')
 
 const svc = createClient(URL, SRV, { auth: { persistSession: false } })

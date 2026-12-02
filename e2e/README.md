@@ -15,3 +15,20 @@ the project that has no `.env` files, with only local values passed in.
 `public.spec.ts` needs no database. `roles.spec.ts` is skipped until step 2 has run. Accounts: owner, admin, office,
 RN, contractor, a deactivated contractor and a platform admin; every role that must use two-step sign-in has an
 authenticator enrolled, and the tests type real codes (`e2e/totp.ts`).
+
+## Without Docker: a separate hosted test project
+
+For machines that cannot run Docker (a local Supabase needs about 4 GB free memory).
+
+1. On supabase.com create a **new, empty** project for testing only (free plan). Never use the production project.
+2. Save its values in a file **outside** the repository, e.g. `C:\Users\<you>\Downloads\zovavera-test.env`:
+   ```
+   E2E_SUPABASE_URL=https://<test-ref>.supabase.co
+   E2E_ANON_KEY=<test project anon key>
+   E2E_SERVICE_ROLE_KEY=<test project service_role key>
+   E2E_DB_URL=postgresql://postgres:<db password>@db.<test-ref>.supabase.co:5432/postgres
+   ```
+3. Apply the migrations to the test project only: `npx supabase db push --db-url "$E2E_DB_URL"`.
+4. Seed it. The seed refuses any hosted project unless it is named, and always refuses production (`lib/e2eguard.ts`):
+   `E2E_ALLOW_PROJECT=<test-ref> E2E_PROD_SUPABASE_URL=<production URL> npx tsx e2e/seed.ts`
+5. Start the app with the **test** values (step 3 of the local steps, using the test URL and keys), then `npm run e2e`.
