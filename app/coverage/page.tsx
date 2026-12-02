@@ -83,6 +83,7 @@ async function undo(fd: FormData) {
     const free = d.staff_id && !(await ok(sb, d.staff_id, d.starts_at, d.ends_at))
     const { error } = await a.from('shifts').insert({ ...d, staff_id: free ? d.staff_id : null })
     if (error) back('The visit could not be restored (is the client still active?).')
+    if (free) await notifyAssigned(a, u!.shift_id, d.staff_id) // they were told it was cancelled, so tell them it is back
   } else {
     const { data: s } = await a.from('shifts').select('starts_at,ends_at,staff_id').eq('id', u!.shift_id).maybeSingle()
     if (!s) back('That visit no longer exists.')
