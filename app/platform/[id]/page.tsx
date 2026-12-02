@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { admin, adminFor, platformAdmin } from '@/lib/db'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Agency (platform)' }
 
@@ -11,7 +12,8 @@ export default async function Agency({ params }: { params: Promise<{ id: string 
   const { data: org } = await admin().from('orgs').select('id,name,status,created_at,stripe_customer').eq('id', id).maybeSingle()
   if (!org) notFound()
   // The agency's own managers can see this in their audit log.
-  await admin().from('audit_log').insert({ actor: who.id, action: 'platform_support_view', table_name: 'orgs', row_id: id, org_id: id })
+  // Fails closed: the agency is not shown unless the view was logged.
+  await saved(admin().from('audit_log').insert({ actor: who.id, action: 'platform_support_view', table_name: 'orgs', row_id: id, org_id: id }), 'audit_log insert')
   const a = adminFor(id), n = (t: string) => a.from(t).select('id', { count: 'exact', head: true })
   const [staff, c, sh, bi, tl, au] = await Promise.all([
     a.from('staff').select('full_name,email,role,active').order('role'), n('clients'), n('shifts'), n('binders'), n('tlogs'),

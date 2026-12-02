@@ -114,7 +114,7 @@ async function decide(fd: FormData) {
   const { data: p } = await a.from('agent_proposals').select('kind,payload,status').eq('id', id).single()
   if (!p || p.status !== 'pending') return
   const base = { decided_by: m.id, decided_at: new Date().toISOString() }
-  if (fd.get('d') !== 'approve') await a.from('agent_proposals').update({ ...base, status: 'rejected' }).eq('id', id)
+  if (fd.get('d') !== 'approve') await saved(a.from('agent_proposals').update({ ...base, status: 'rejected' }).eq('id', id), 'agent_proposals update')
   else await runClaimed(a, { id, ...p }, '', m.id)
   revalidatePath('/agent')
 }

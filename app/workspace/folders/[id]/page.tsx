@@ -26,7 +26,7 @@ async function guard(folder: string) {
 async function touch(org: string, folder: string, who: string, what: string) {
   const a = admin()
   await saved(a.from('org_folders').update({ approved_at: null, approved_by: null }).eq('id', folder).eq('org_id', org), 'org_folders update')
-  await a.from('org_events').insert({ org_id: org, folder_id: folder, who, what })
+  await saved(a.from('org_events').insert({ org_id: org, folder_id: folder, who, what }), 'org_events insert')
   revalidatePath(`/workspace/folders/${folder}`)
 }
 
@@ -64,14 +64,14 @@ async function approve(fd: FormData) {
   'use server'
   const folder = String(fd.get('folder')), { org, user } = await guard(folder)
   await saved(admin().from('org_folders').update({ approved_at: new Date().toISOString(), approved_by: user.id }).eq('id', folder).eq('org_id', org.id), 'org_folders update')
-  await admin().from('org_events').insert({ org_id: org.id, folder_id: folder, who: user.id, what: 'Folder approved' })
+  await saved(admin().from('org_events').insert({ org_id: org.id, folder_id: folder, who: user.id, what: 'Folder approved' }), 'org_events insert')
   revalidatePath(`/workspace/folders/${folder}`)
 }
 async function setReview(fd: FormData) {
   'use server'
   const folder = String(fd.get('folder')), { org, user } = await guard(folder)
   await saved(admin().from('org_folders').update({ responsible: String(fd.get('responsible') ?? '').trim().slice(0, 120) || null, review_due: String(fd.get('review_due') || '') || null }).eq('id', folder).eq('org_id', org.id), 'org_folders update')
-  await admin().from('org_events').insert({ org_id: org.id, folder_id: folder, who: user.id, what: 'Updated owner / review date' })
+  await saved(admin().from('org_events').insert({ org_id: org.id, folder_id: folder, who: user.id, what: 'Updated owner / review date' }), 'org_events insert')
   revalidatePath(`/workspace/folders/${folder}`)
 }
 

@@ -12,7 +12,7 @@ async function setKill(fd: FormData) {
   const on = fd.get('on') === '1'
   const a = admin()
   await saved(a.from('platform_flags').upsert({ key: 'ai_kill', value: on ? 'on' : 'off', updated_at: new Date().toISOString(), updated_by: who.id }), 'platform_flags upsert')
-  await a.from('audit_log').insert({ actor: who.id, action: on ? 'platform_ai_kill_on' : 'platform_ai_kill_off', table_name: 'platform_flags', row_id: 'ai_kill', org_id: ICC_ORG })
+  await saved(a.from('audit_log').insert({ actor: who.id, action: on ? 'platform_ai_kill_on' : 'platform_ai_kill_off', table_name: 'platform_flags', row_id: 'ai_kill', org_id: ICC_ORG }), 'audit_log insert')
   revalidatePath('/platform')
 }
 

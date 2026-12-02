@@ -36,7 +36,7 @@ async function setItem(fd: FormData) {
   'use server'
   const a = await guard()
   const status = String(fd.get('status'))
-  if (['requested', 'uploaded', 'verified'].includes(status)) await a.from('candidate_items').update({ status }).eq('id', String(fd.get('id')))
+  if (['requested', 'uploaded', 'verified'].includes(status)) await saved(a.from('candidate_items').update({ status }).eq('id', String(fd.get('id'))), 'candidate_items update')
   revalidatePath('/recruiting')
 }
 

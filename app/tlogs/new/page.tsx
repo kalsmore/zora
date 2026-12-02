@@ -4,6 +4,7 @@ import { me, mine } from '@/lib/db'
 import { chicagoToISO, fmt } from '@/lib/readiness'
 import { TYPES, saveFiles } from '@/lib/tlog'
 import { back } from '@/lib/act'
+import { Flash } from '@/components/Flash'
 
 export const metadata = { title: 'New Zova-Log' }
 
@@ -43,7 +44,7 @@ async function submit(fd: FormData) {
 
 const ERR: Record<string, string> = { '1': 'Pick at least one Type and write a Summary.', size: 'Each file must be under 25 MB.', upload: 'A file could not be uploaded. Try again.', save: 'The Zova-Log was NOT saved. Check the details and try again.' }
 
-export default async function NewTlog({ searchParams }: { searchParams: Promise<{ error?: string; client?: string; entry?: string }> }) {
+export default async function NewTlog({ searchParams }: { searchParams: Promise<{ error?: string; client?: string; entry?: string; err?: string; ok?: string }> }) {
   const q = await searchParams
   const { sb, me: m } = await me()
   const { data: clients } = await sb.from('clients').select('id,full_name').eq('active', true).order('full_name')
@@ -54,6 +55,7 @@ export default async function NewTlog({ searchParams }: { searchParams: Promise<
     <section className="card tlog">
       <h1>Zova-Log <span className="muted">New</span></h1>
       {v && <p role="status" className="status green lg" style={{ marginBottom: 16 }}>Visit with {vc?.full_name} · {fmt(v.clock_in)}{v.clock_out ? `–${fmt(v.clock_out)}` : ''}. Write the Zova-Log while it’s fresh.</p>}
+      <Flash q={q} />
       {q.error && <p role="alert" className="err">{ERR[q.error] ?? ERR['1']}</p>}
       <form action={submit} className="form-grid">
         <span className="lbl">Individual <b aria-hidden>*</b></span>
