@@ -51,6 +51,8 @@ test('no page, action or route ignores the result of a database write', () => {
     const rel = f.replace(/\\/g, '/')
     readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
       if (!/^\s*(if \(.*?\) )?await [^=]*\.from\([^)]*\)\.(insert|update|upsert|delete)\(/.test(line)) return
+      // lib/saved.ts (from the parallel fix on fix/audit-should-fix) also checks the result: it stops with the error page.
+      if (/await saved\(/.test(line)) return
       if (ALLOW.some(([af, snip]) => af === rel && line.includes(snip))) return
       bad.push(`${rel}:${i + 1}`)
     })
