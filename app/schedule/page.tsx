@@ -33,9 +33,10 @@ async function remove(fd: FormData) {
   'use server'
   const { me: m } = await me()
   if (!isManager(m)) return
-  const why = await cancelVisit(await mine(), String(fd.get('id')))
+  const out: { told?: boolean } = {}
+  const why = await cancelVisit(await mine(), String(fd.get('id')), out)
   revalidatePath('/schedule')
-  redirect(why ? `/schedule?err=${fl(why)}` : `/schedule?done=${fl('Visit cancelled and the caregiver was told. You can undo this on the Coverage page.')}`)
+  redirect(why ? `/schedule?err=${fl(why)}` : `/schedule?done=${fl(`Visit cancelled. ${out.told ? 'The caregiver was told.' : 'No caregiver was told: message them from Office messages if someone was assigned.'} You can undo this on the Coverage page.`)}`)
 }
 
 export default async function Schedule({ searchParams }: { searchParams: Promise<{ w?: string; err?: string; done?: string; ok?: string; v?: string; q?: string; s?: string; o?: string }> }) {

@@ -64,10 +64,11 @@ async function edit(fd: FormData) {
 async function remove(fd: FormData) {
   'use server'
   await mgr()
-  const why = await cancelVisit(await mine(), String(fd.get('id')))
+  const out: { told?: boolean } = {}
+  const why = await cancelVisit(await mine(), String(fd.get('id')), out)
   revalidatePath('/coverage')
   if (why) back(why)
-  back(undefined, 'Visit deleted and the caregiver was told. You can undo this under Recently changed.')
+  back(undefined, `Visit deleted. ${out.told ? 'The caregiver was told.' : 'No caregiver was told: message them from Office messages if someone was assigned.'} You can undo this under Recently changed.`)
 }
 
 // Puts a deleted or reassigned visit back the way it was (within 7 days). Never double-books: if the old caregiver is no longer free, the visit comes back open.
