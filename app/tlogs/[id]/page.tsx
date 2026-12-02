@@ -3,6 +3,7 @@ import { Status, BackLink } from '@/components/ui'
 import { redirect } from 'next/navigation'
 import { me } from '@/lib/db'
 import { fmt } from '@/lib/readiness'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Zova-Log' }
 
@@ -11,9 +12,9 @@ async function review(fd: FormData) {
   const { sb, me: m } = await me()
   if (m.role !== 'rn' && m.role !== 'owner') return
   const id = String(fd.get('id'))
-  await sb.from('tlogs').update({ reviewed_by: m.id, reviewed_at: new Date().toISOString(), review_comment: String(fd.get('comment') ?? '').trim() || null }).eq('id', id)
+  await saved(sb.from('tlogs').update({ reviewed_by: m.id, reviewed_at: new Date().toISOString(), review_comment: String(fd.get('comment') ?? '').trim() || null }).eq('id', id), 'tlogs update')
   const { data: t } = await sb.from('tlogs').select('time_entry_id').eq('id', id).maybeSingle()
-  if (t?.time_entry_id) await sb.from('service_notes').update({ rn_reviewed_by: m.id, rn_reviewed_at: new Date().toISOString() }).eq('time_entry_id', t.time_entry_id)
+  if (t?.time_entry_id) await saved(sb.from('service_notes').update({ rn_reviewed_by: m.id, rn_reviewed_at: new Date().toISOString() }).eq('time_entry_id', t.time_entry_id), 'service_notes update')
   revalidatePath(`/tlogs/${id}`)
 }
 

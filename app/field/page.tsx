@@ -4,6 +4,7 @@ import { Home, CalendarDays, MessageSquare, MoreHorizontal, TriangleAlert, Check
 import { me, isManager, mine } from '@/lib/db'
 import { WeekStrip, Updates } from '@/components/HomeCards'
 import { dkey, dlabel, tm, initials } from '@/lib/ops'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Today' }
 
@@ -12,7 +13,7 @@ async function send(fd: FormData) {
   const { me: m } = await me()
   const body = String(fd.get('body') ?? '').trim().slice(0, 2000)
   if (!body || isManager(m)) return
-  await (await mine()).from('messages').insert({ staff_id: m.id, subject: 'Message to the office', body })
+  await saved((await mine()).from('messages').insert({ staff_id: m.id, subject: 'Message to the office', body }), 'messages insert')
   revalidatePath('/field')
 }
 

@@ -4,6 +4,7 @@ import { admin } from '@/lib/db'
 import { tenant } from '@/lib/tenant'
 import { reviewOrg } from '@/lib/orgreview'
 import { WsShell } from '@/components/WsShell'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Folders' }
 
@@ -14,14 +15,14 @@ async function add(fd: FormData) {
   const { org } = await guard()
   const name = String(fd.get('name') ?? '').trim().slice(0, 120)
   if (!name) return
-  await admin().from('org_folders').insert({ org_id: org.id, name, body: String(fd.get('body') ?? '').slice(0, 20000) })
+  await saved(admin().from('org_folders').insert({ org_id: org.id, name, body: String(fd.get('body') ?? '').slice(0, 20000) }), 'org_folders insert')
   revalidatePath('/workspace/folders')
 }
 async function setStatus(fd: FormData) {
   'use server'
   const { org } = await guard()
   const status = fd.get('status') === 'ready' ? 'ready' : 'draft'
-  await admin().from('org_folders').update({ status }).eq('id', String(fd.get('id'))).eq('org_id', org.id)
+  await saved(admin().from('org_folders').update({ status }).eq('id', String(fd.get('id'))).eq('org_id', org.id), 'org_folders update')
   revalidatePath('/workspace/folders')
 }
 async function reviewNow() {

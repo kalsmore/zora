@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { me, isManager, mine } from '@/lib/db'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Recruiting & requests' }
 
@@ -13,14 +14,14 @@ async function addCandidate(fd: FormData) {
   'use server'
   const a = await guard()
   const full_name = String(fd.get('name') ?? '').trim().slice(0, 120)
-  if (full_name) await a.from('candidates').insert({ full_name, role_title: String(fd.get('role') ?? 'Caregiver').trim().slice(0, 80) || 'Caregiver' })
+  if (full_name) await saved(a.from('candidates').insert({ full_name, role_title: String(fd.get('role') ?? 'Caregiver').trim().slice(0, 80) || 'Caregiver' }), 'candidates insert')
   revalidatePath('/recruiting')
 }
 async function move(fd: FormData) {
   'use server'
   const a = await guard()
   const id = String(fd.get('id')), to = Math.max(1, Math.min(7, Number(fd.get('to'))))
-  await a.from('candidates').update({ stage: to }).eq('id', id)
+  await saved(a.from('candidates').update({ stage: to }).eq('id', id), 'candidates update')
   revalidatePath('/recruiting')
 }
 async function addItem(fd: FormData) {
@@ -28,7 +29,7 @@ async function addItem(fd: FormData) {
   const a = await guard()
   const title = String(fd.get('title') ?? '').trim().slice(0, 120)
   const due = String(fd.get('due') ?? '')
-  if (title) await a.from('candidate_items').insert({ candidate_id: String(fd.get('id')), title, due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null })
+  if (title) await saved(a.from('candidate_items').insert({ candidate_id: String(fd.get('id')), title, due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null }), 'candidate_items insert')
   revalidatePath('/recruiting')
 }
 async function setItem(fd: FormData) {

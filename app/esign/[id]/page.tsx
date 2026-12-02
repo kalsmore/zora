@@ -10,6 +10,7 @@ import { saveDraft, sendEnvelope } from '../actions'
 import { EnvelopeEditor } from '@/components/esign/EnvelopeEditor'
 import { DISPLAY, displayStatus } from '@/lib/esign-core'
 import '@/components/esign/esign.css'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'E-signature document' }
 
@@ -42,7 +43,7 @@ async function resend(fd: FormData) {
   const { data: s } = await a.from('esign_signers').select('id,name,email,status').eq('id', sid).eq('envelope_id', id).maybeSingle()
   if (!s || s.status === 'signed') back(id, 'That person has already signed.')
   const extend = !e!.expires_at || Date.parse(e!.expires_at) < Date.now() + 864e5
-  if (extend) await a.from('esign_envelopes').update({ expires_at: new Date(Date.now() + 14 * 864e5).toISOString() }).eq('id', id).eq('status', 'sent')
+  if (extend) await saved(a.from('esign_envelopes').update({ expires_at: new Date(Date.now() + 14 * 864e5).toISOString() }).eq('id', id).eq('status', 'sent'), 'esign_envelopes update')
   const ok = await mailLink(a, e!, s!, true).catch(() => false)
   await event(a, id, 'resent', { signer_id: sid, actor: me.id, detail: { emailed: ok, extended_14_days: extend } })
   revalidatePath(`/esign/${id}`); back(id, ok ? `New link emailed to ${s!.email}. The old link no longer works.` : 'A new link was made but the email could not be sent. Try again.', ok)

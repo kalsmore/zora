@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { revalidatePath } from 'next/cache'
 import { admin, adminFor, ICC_ORG, platformAdmin } from '@/lib/db'
 import { aiKilled } from '@/lib/aikill'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Platform' }
 
@@ -10,7 +11,7 @@ async function setKill(fd: FormData) {
   const who = await platformAdmin() // live admin row AND second step, re-checked here: the page check does not cover actions
   const on = fd.get('on') === '1'
   const a = admin()
-  await a.from('platform_flags').upsert({ key: 'ai_kill', value: on ? 'on' : 'off', updated_at: new Date().toISOString(), updated_by: who.id })
+  await saved(a.from('platform_flags').upsert({ key: 'ai_kill', value: on ? 'on' : 'off', updated_at: new Date().toISOString(), updated_by: who.id }), 'platform_flags upsert')
   await a.from('audit_log').insert({ actor: who.id, action: on ? 'platform_ai_kill_on' : 'platform_ai_kill_off', table_name: 'platform_flags', row_id: 'ai_kill', org_id: ICC_ORG })
   revalidatePath('/platform')
 }

@@ -5,6 +5,7 @@ import { fl, unfl } from '@/lib/flash'
 import { periodStart, periodEnd, splitHours, hm } from '@/lib/pay'
 import { chicagoDays } from '@/lib/ops'
 import { Status } from '@/components/ui'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'My time' }
 
@@ -27,7 +28,7 @@ async function approve(fd: FormData) {
   'use server'
   const { sb, me: m } = await me()
   if (!isManager(m)) return
-  await sb.from('timesheets').update({ status: 'approved', approved_by: m.id, approved_at: new Date().toISOString() }).eq('id', String(fd.get('id'))).eq('status', 'submitted')
+  await saved(sb.from('timesheets').update({ status: 'approved', approved_by: m.id, approved_at: new Date().toISOString() }).eq('id', String(fd.get('id'))).eq('status', 'submitted'), 'timesheets update')
   revalidatePath('/my-time')
 }
 

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { me, mine } from '@/lib/db'
 import { chicagoToISO, fmt } from '@/lib/readiness'
 import { TYPES, saveFiles } from '@/lib/tlog'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'New Zova-Log' }
 
@@ -33,7 +34,7 @@ async function submit(fd: FormData) {
   }).select('id').single()
   if (error || !data) redirect(`${back}1`)
   // The visit counts as documented: the dashboard, reminders and the AI all look for this row.
-  if (entry) await sb.from('service_notes').insert({ time_entry_id: entry, staff_id: m.id, tasks_done: summary, note: String(fd.get('description') ?? '').trim() || summary })
+  if (entry) await saved(sb.from('service_notes').insert({ time_entry_id: entry, staff_id: m.id, tasks_done: summary, note: String(fd.get('description') ?? '').trim() || summary }), 'service_notes insert')
   if (String(fd.get('level')) === 'High') await alertHighTlog(await mine())
   redirect(`/tlogs/${data.id}`)
 }

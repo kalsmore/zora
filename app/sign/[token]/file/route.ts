@@ -13,7 +13,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
   const { s, e, a } = x
   const { data: blob } = await a.storage.from(BUCKET).download(e.original_path)
   if (!blob) return new NextResponse('Not available', { status: 404 })
-  if (s.status === 'pending') await a.from('esign_signers').update({ status: 'viewed', viewed_at: new Date().toISOString() }).eq('id', s.id).eq('status', 'pending')
+  if (s.status === 'pending') await a.from('esign_signers').update({ status: 'viewed', viewed_at: new Date().toISOString() }).eq('id', s.id).eq('status', 'pending') // best effort
   await event(a, e.id, 'viewed', { signer_id: s.id })
   return new NextResponse(blob.stream(), { headers: downloadHeaders(e.title, e.original_path) })
 }

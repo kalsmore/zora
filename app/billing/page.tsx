@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { mine, me, isManager, one } from '@/lib/db'
 import { usd } from '@/lib/stats'
 import { draftInvoices } from '@/lib/workflows'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Billing & finance' }
 
@@ -12,7 +13,7 @@ async function mark(fd: FormData) {
   const { me: m } = await me()
   const to = String(fd.get('to'))
   if ((m.role !== 'owner' && m.role !== 'admin') || !['sent', 'paid'].includes(to)) return
-  await (await mine()).from('invoices').update({ status: to }).eq('id', String(fd.get('id')))
+  await saved((await mine()).from('invoices').update({ status: to }).eq('id', String(fd.get('id'))), 'invoices update')
   revalidatePath('/billing')
 }
 

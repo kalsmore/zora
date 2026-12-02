@@ -10,6 +10,7 @@ import { fl, unfl } from '@/lib/flash'
 import { UploadCard } from '@/components/UploadCard'
 import { PrintButton } from '@/components/PrintButton'
 import { day, docStatus, nextDue, worst, type Color } from '@/lib/readiness'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Binder' }
 
@@ -57,10 +58,10 @@ async function upload(fd: FormData) {
 async function addSlot(fd: FormData) {
   'use server'
   const { sb } = await mgr()
-  await sb.from('requirements').insert({
+  await saved(sb.from('requirements').insert({
     binder_id: Number(fd.get('binder')), title: v(fd, 'title'), kind: v(fd, 'kind') ?? 'document', label: 'red',
     assignee_id: v(fd, 'assignee_id'), frequency_months: v(fd, 'frequency') ? Number(v(fd, 'frequency')) : null, due_on: v(fd, 'due_on'),
-  })
+  }), 'requirements insert')
   revalidatePath(`/binders/${fd.get('binder')}`)
 }
 
@@ -70,9 +71,9 @@ async function setLabel(fd: FormData) {
   const id = String(fd.get('id')), label = String(fd.get('label')) as Color
   const { data: r } = await sb.from('requirements').select('frequency_months,due_on').eq('id', id).single()
   const today = day(new Date())
-  await sb.from('requirements').update(label === 'green'
+  await saved(sb.from('requirements').update(label === 'green'
     ? { label, completed_on: today, completed_by: m.id, due_on: r?.frequency_months ? nextDue(r.frequency_months) : r?.due_on }
-    : { label }).eq('id', id)
+    : { label }).eq('id', id), 'requirements update')
   revalidatePath(`/binders/${fd.get('binder')}`)
 }
 
@@ -90,14 +91,14 @@ async function replace(fd: FormData) {
 async function setDue(fd: FormData) {
   'use server'
   const { sb } = await mgr()
-  await sb.from('requirements').update({ due_on: v(fd, 'due_on'), frequency_months: v(fd, 'frequency') ? Number(v(fd, 'frequency')) : null }).eq('id', String(fd.get('id')))
+  await saved(sb.from('requirements').update({ due_on: v(fd, 'due_on'), frequency_months: v(fd, 'frequency') ? Number(v(fd, 'frequency')) : null }).eq('id', String(fd.get('id'))), 'requirements update')
   revalidatePath(`/binders/${fd.get('binder')}`)
 }
 
 async function remove(fd: FormData) {
   'use server'
   const { sb } = await mgr()
-  await sb.from('requirements').delete().eq('id', String(fd.get('id')))
+  await saved(sb.from('requirements').delete().eq('id', String(fd.get('id'))), 'requirements delete')
   redirect(`/binders/${fd.get('binder')}`)
 }
 
@@ -105,7 +106,7 @@ async function approveBinder(fd: FormData) {
   'use server'
   const { sb, me: m } = await mgr()
   if (m.role !== 'owner' && m.role !== 'admin') return
-  await sb.from('binders').update({ approved_at: new Date().toISOString(), approved_by: m.id }).eq('id', Number(fd.get('binder')))
+  await saved(sb.from('binders').update({ approved_at: new Date().toISOString(), approved_by: m.id }).eq('id', Number(fd.get('binder'))), 'binders update')
   revalidatePath(`/binders/${fd.get('binder')}`)
 }
 

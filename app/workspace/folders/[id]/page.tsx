@@ -8,6 +8,7 @@ import { admin } from '@/lib/db'
 import { tenant } from '@/lib/tenant'
 import { WsShell } from '@/components/WsShell'
 import { PrintButton } from '@/components/PrintButton'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Folder' }
 
@@ -24,7 +25,7 @@ async function guard(folder: string) {
 // Any change makes the folder "approval pending" again, and is written to the history.
 async function touch(org: string, folder: string, who: string, what: string) {
   const a = admin()
-  await a.from('org_folders').update({ approved_at: null, approved_by: null }).eq('id', folder).eq('org_id', org)
+  await saved(a.from('org_folders').update({ approved_at: null, approved_by: null }).eq('id', folder).eq('org_id', org), 'org_folders update')
   await a.from('org_events').insert({ org_id: org, folder_id: folder, who, what })
   revalidatePath(`/workspace/folders/${folder}`)
 }
@@ -34,7 +35,7 @@ async function addItem(fd: FormData) {
   const folder = String(fd.get('folder')), { org, user } = await guard(folder)
   const title = String(fd.get('title') ?? '').trim().slice(0, 200)
   if (!title) return
-  await admin().from('org_items').insert({ org_id: org.id, folder_id: folder, title, responsible: String(fd.get('responsible') ?? '').trim().slice(0, 120) || null })
+  await saved(admin().from('org_items').insert({ org_id: org.id, folder_id: folder, title, responsible: String(fd.get('responsible') ?? '').trim().slice(0, 120) || null }), 'org_items insert')
   await touch(org.id, folder, user.id, `Added requirement: ${title}`)
 }
 async function setItem(fd: FormData) {
@@ -55,21 +56,21 @@ async function upload(fd: FormData) {
     const path = `${org.id}/${folder}/${randomUUID()}-${f.name.replace(/[^\w.-]/g, '_')}`
     const { error } = await admin().storage.from('org-docs').upload(path, f, { contentType: type })
     if (error) continue
-    await admin().from('org_docs').insert({ org_id: org.id, folder_id: folder, name: f.name.slice(0, 200), path, size_bytes: f.size, uploaded_by: user.id })
+    await saved(admin().from('org_docs').insert({ org_id: org.id, folder_id: folder, name: f.name.slice(0, 200), path, size_bytes: f.size, uploaded_by: user.id }), 'org_docs insert')
     await touch(org.id, folder, user.id, `Uploaded document: ${f.name.slice(0, 120)}`)
   }
 }
 async function approve(fd: FormData) {
   'use server'
   const folder = String(fd.get('folder')), { org, user } = await guard(folder)
-  await admin().from('org_folders').update({ approved_at: new Date().toISOString(), approved_by: user.id }).eq('id', folder).eq('org_id', org.id)
+  await saved(admin().from('org_folders').update({ approved_at: new Date().toISOString(), approved_by: user.id }).eq('id', folder).eq('org_id', org.id), 'org_folders update')
   await admin().from('org_events').insert({ org_id: org.id, folder_id: folder, who: user.id, what: 'Folder approved' })
   revalidatePath(`/workspace/folders/${folder}`)
 }
 async function setReview(fd: FormData) {
   'use server'
   const folder = String(fd.get('folder')), { org, user } = await guard(folder)
-  await admin().from('org_folders').update({ responsible: String(fd.get('responsible') ?? '').trim().slice(0, 120) || null, review_due: String(fd.get('review_due') || '') || null }).eq('id', folder).eq('org_id', org.id)
+  await saved(admin().from('org_folders').update({ responsible: String(fd.get('responsible') ?? '').trim().slice(0, 120) || null, review_due: String(fd.get('review_due') || '') || null }).eq('id', folder).eq('org_id', org.id), 'org_folders update')
   await admin().from('org_events').insert({ org_id: org.id, folder_id: folder, who: user.id, what: 'Updated owner / review date' })
   revalidatePath(`/workspace/folders/${folder}`)
 }

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { me, mine, isManager, one } from '@/lib/db'
 import { fl, unfl } from '@/lib/flash'
 import { Status } from '@/components/ui'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Open shifts' }
 
@@ -38,12 +39,12 @@ async function decide(fd: FormData) {
     if (clash?.length) back('That person already has a visit at that time. Decline it or move their other visit first.')
     const { data: got, error } = await sb.from('shifts').update({ staff_id: r!.staff_id }).eq('id', r!.shift_id).is('staff_id', null).select('id')
     if (error || !got?.length) back('Could not assign the shift. Nothing was changed.')
-    await sb.from('shift_requests').update({ status: 'approved' }).eq('id', id)
-    await sb.from('shift_requests').update({ status: 'declined' }).eq('shift_id', r!.shift_id).eq('status', 'pending')
+    await saved(sb.from('shift_requests').update({ status: 'approved' }).eq('id', id), 'shift_requests update')
+    await saved(sb.from('shift_requests').update({ status: 'declined' }).eq('shift_id', r!.shift_id).eq('status', 'pending'), 'shift_requests update')
     // Messages are written by the server for this agency (a manager's own session may not write them).
     told = !(await (await mine()).from('messages').insert({ staff_id: r!.staff_id, subject: 'Shift approved', body: `You got the shift on ${when(s.starts_at, s.ends_at)}.`, from_office: true })).error
   } else {
-    await sb.from('shift_requests').update({ status: 'declined' }).eq('id', id)
+    await saved(sb.from('shift_requests').update({ status: 'declined' }).eq('id', id), 'shift_requests update')
     told = !(await (await mine()).from('messages').insert({ staff_id: r!.staff_id, subject: 'Shift request declined', body: `The office could not give you the shift on ${when(s.starts_at, s.ends_at)}.`, from_office: true })).error
   }
   revalidatePath('/open-shifts')

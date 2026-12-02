@@ -10,6 +10,7 @@ import { sendInvite } from '@/lib/invite'
 import { after } from 'next/server'
 import { escLike } from '@/lib/session'
 import { logAuth } from '@/lib/authlog'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Settings' }
 
@@ -73,7 +74,7 @@ async function setAccess(id: string, role: string | null, active: boolean, done:
   if (error) redirect(`/settings?msg=${fl('Could not save. Try again.')}#staff-access`)
   let note = ''
   if (!active) {
-    await sb.from('invites').delete().ilike('email', escLike(t.email)) // so the old invitation cannot bring them back
+    await saved(sb.from('invites').delete().ilike('email', escLike(t.email)), 'invites delete') // so the old invitation cannot bring them back
     const { data: moved } = await sb.from('shifts').update({ staff_id: null }).eq('staff_id', id).gte('starts_at', new Date().toISOString()).select('id')
     if (moved?.length) note = ` ${moved.length} upcoming visit${moved.length === 1 ? ' is' : 's are'} now open to reassign.`
   }
@@ -95,7 +96,7 @@ async function removeAccess(fd: FormData) {
 async function revokeInvite(fd: FormData) {
   'use server'
   const { sb } = await adminOnly()
-  await sb.from('invites').delete().ilike('email', escLike(String(fd.get('email'))))
+  await saved(sb.from('invites').delete().ilike('email', escLike(String(fd.get('email')))), 'invites delete')
   redirect(`/settings?msg=${fl('Invitation cancelled.')}#invite-staff`)
 }
 
@@ -104,7 +105,7 @@ async function saveBrand(fd: FormData) {
   const { sb } = await adminOnly()
   for (const key of ['brand', 'agency']) {
     const value = String(fd.get(key) ?? '').trim().slice(0, 60)
-    if (value) await sb.from('settings').upsert({ key, value })
+    if (value) await saved(sb.from('settings').upsert({ key, value }), 'settings upsert')
   }
   revalidatePath('/', 'layout')
 }
@@ -114,14 +115,14 @@ async function addApp(fd: FormData) {
   const { sb } = await adminOnly()
   const url = String(fd.get('url'))
   if (!/^(https:\/\/|\/)/.test(url)) return
-  await sb.from('app_links').insert({ name: String(fd.get('name')), url, icon: String(fd.get('icon') || '🔗'), sort: Number(fd.get('sort') || 99) })
+  await saved(sb.from('app_links').insert({ name: String(fd.get('name')), url, icon: String(fd.get('icon') || '🔗'), sort: Number(fd.get('sort') || 99) }), 'app_links insert')
   revalidatePath('/settings')
 }
 
 async function removeApp(fd: FormData) {
   'use server'
   const { sb } = await adminOnly()
-  await sb.from('app_links').delete().eq('id', Number(fd.get('id')))
+  await saved(sb.from('app_links').delete().eq('id', Number(fd.get('id'))), 'app_links delete')
   revalidatePath('/settings')
 }
 

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { me, isManager, rnDue } from '@/lib/db'
 import { fmt } from '@/lib/readiness'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'RN oversight' }
 
@@ -14,7 +15,7 @@ async function approve(fd: FormData) {
   'use server'
   const { sb, me: m } = await me()
   if (!canSign(m.role)) return
-  await sb.from('clients').update({ care_plan_approved_by: m.id, care_plan_approved_at: new Date().toISOString() }).eq('id', String(fd.get('id')))
+  await saved(sb.from('clients').update({ care_plan_approved_by: m.id, care_plan_approved_at: new Date().toISOString() }).eq('id', String(fd.get('id'))), 'clients update')
   revalidatePath('/oversight')
 }
 
@@ -23,7 +24,7 @@ async function visit(fd: FormData) {
   const { sb, me: m } = await me()
   if (!canSign(m.role)) return
   const v = (k: string) => String(fd.get(k) ?? '').trim() || null
-  await sb.from('rn_visits').insert({ client_id: v('client_id'), rn_id: m.id, visit_on: v('visit_on'), kind: v('kind'), supervised_staff_id: v('supervised_staff_id'), notes: v('notes'), next_due_on: v('next_due_on') })
+  await saved(sb.from('rn_visits').insert({ client_id: v('client_id'), rn_id: m.id, visit_on: v('visit_on'), kind: v('kind'), supervised_staff_id: v('supervised_staff_id'), notes: v('notes'), next_due_on: v('next_due_on') }), 'rn_visits insert')
   revalidatePath('/oversight')
 }
 

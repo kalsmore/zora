@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache'
 import { me, isManager, mine } from '@/lib/db'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Announcements' }
 
@@ -9,14 +10,14 @@ async function post(fd: FormData) {
   if (!isManager(m)) return
   const title = String(fd.get('title') ?? '').trim().slice(0, 120), body = String(fd.get('body') ?? '').trim().slice(0, 2000)
   if (!title || !body) return
-  await (await mine()).from('announcements').insert({ title, body, posted_by: m.id })
+  await saved((await mine()).from('announcements').insert({ title, body, posted_by: m.id }), 'announcements insert')
   revalidatePath('/announcements')
 }
 async function remove(fd: FormData) {
   'use server'
   const { me: m } = await me()
   if (!isManager(m)) return
-  await (await mine()).from('announcements').delete().eq('id', String(fd.get('id')))
+  await saved((await mine()).from('announcements').delete().eq('id', String(fd.get('id'))), 'announcements delete')
   revalidatePath('/announcements')
 }
 

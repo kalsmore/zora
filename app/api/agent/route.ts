@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     await step(`briefing ${org}`, () => runBriefing({ a, org, send: false })) // keep the dashboard briefing current
     await step(`alert ${org}`, () => alertIfNeeded(a, org)) // to this agency's owner, at most twice a day
     await step(`visit texts ${org}`, () => runReminders(a)) // its own opted-in staff
-    await a.from('settings').upsert({ key: 'agent_last_run', value: new Date().toISOString() })
+    await a.from('settings').upsert({ key: 'agent_last_run', value: new Date().toISOString() }) // best effort
     return 1
   }, 20_000, { stopAt })
   return Response.json({ ok: true, esign, agencies: run && { done: run.made, failed: run.failed.length, waiting: run.skipped?.length ?? 0 } })

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { me, isManager, mine } from '@/lib/db'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Family updates' }
 
@@ -10,14 +11,14 @@ async function draft(fd: FormData) {
   if (!isManager(m)) return
   const body = String(fd.get('body') ?? '').trim().slice(0, 1500)
   if (!body) return
-  await (await mine()).from('family_updates').insert({ client_id: String(fd.get('client_id')), body, created_by: m.id })
+  await saved((await mine()).from('family_updates').insert({ client_id: String(fd.get('client_id')), body, created_by: m.id }), 'family_updates insert')
   revalidatePath('/family-updates')
 }
 async function mark(fd: FormData) {
   'use server'
   const { me: m } = await me()
   if (!isManager(m)) return
-  await (await mine()).from('family_updates').update({ status: 'shared' }).eq('id', String(fd.get('id')))
+  await saved((await mine()).from('family_updates').update({ status: 'shared' }).eq('id', String(fd.get('id'))), 'family_updates update')
   revalidatePath('/family-updates')
 }
 

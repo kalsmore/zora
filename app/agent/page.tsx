@@ -15,6 +15,7 @@ import { SubmitButton } from '@/components/SubmitButton'
 import { openrouterOn } from '@/lib/aiswitch'
 import { pdfReviewReady } from '@/lib/pdfreview'
 import { writeSummary, TIER2, runsAt } from '@/lib/supervisor'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'AI agent' }
 
@@ -79,7 +80,7 @@ async function draft(fd: FormData) {
   const to = String(fd.get('to') ?? '').trim(), subject = String(fd.get('subject') ?? '').trim().slice(0, 200), note = String(fd.get('note') ?? '').trim().slice(0, 2000)
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || !subject || !note) redirect(`/agent?err=${fl('Email needs a valid address, subject and message')}`)
   const body = fd.get('polish') ? await polishEmail(note) : note
-  await (await mine()).from('agent_proposals').insert({ dedupe: `email:${randomUUID()}`, kind: 'send_email', title: `Email to ${to}: ${subject}`, detail: body, payload: { to, subject, body } })
+  await saved((await mine()).from('agent_proposals').insert({ dedupe: `email:${randomUUID()}`, kind: 'send_email', title: `Email to ${to}: ${subject}`, detail: body, payload: { to, subject, body } }), 'agent_proposals insert')
   redirect('/agent?n=1')
 }
 
@@ -87,14 +88,14 @@ async function draft(fd: FormData) {
 async function setSupervisor(fd: FormData) {
   'use server'
   await guard()
-  await (await mine()).from('settings').upsert({ key: 'supervisor', value: fd.get('on') === '1' ? 'on' : 'off' })
+  await saved((await mine()).from('settings').upsert({ key: 'supervisor', value: fd.get('on') === '1' ? 'on' : 'off' }), 'settings upsert')
   revalidatePath('/agent')
 }
 
 async function reviewed(fd: FormData) {
   'use server'
   const m = await guard()
-  await (await mine()).from('ai_notes').update({ status: 'resolved', resolved_at: new Date().toISOString(), resolved_by: m.id, resolution: 'Reviewed by a person' }).eq('id', String(fd.get('id'))).eq('kind', 'incident').eq('status', 'open')
+  await saved((await mine()).from('ai_notes').update({ status: 'resolved', resolved_at: new Date().toISOString(), resolved_by: m.id, resolution: 'Reviewed by a person' }).eq('id', String(fd.get('id'))).eq('kind', 'incident').eq('status', 'open'), 'ai_notes update')
   revalidatePath('/agent')
 }
 

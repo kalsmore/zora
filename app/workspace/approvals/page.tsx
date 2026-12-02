@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache'
 import { admin } from '@/lib/db'
 import { tenant } from '@/lib/tenant'
 import { WsShell } from '@/components/WsShell'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'AI approvals' }
 
@@ -14,7 +15,7 @@ async function decide(fd: FormData) {
   const { data: p } = await a.from('ai_proposals').update({ status: ok ? 'approved' : 'rejected', decided_by: user.id, decided_at: new Date().toISOString() })
     .eq('id', String(fd.get('id'))).eq('org_id', org.id).eq('status', 'pending').select('folder_id,kind').maybeSingle()
   // The only action the AI can take tonight: once an admin approves a review, the folder counts as reviewed.
-  if (ok && p?.folder_id && p.kind === 'folder_review') await a.from('org_folders').update({ last_reviewed_at: new Date().toISOString() }).eq('id', p.folder_id).eq('org_id', org.id)
+  if (ok && p?.folder_id && p.kind === 'folder_review') await saved(a.from('org_folders').update({ last_reviewed_at: new Date().toISOString() }).eq('id', p.folder_id).eq('org_id', org.id), 'org_folders update')
   revalidatePath('/workspace/approvals')
 }
 

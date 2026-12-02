@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { me, isManager, mine } from '@/lib/db'
 import { fl, unfl } from '@/lib/flash'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Account management' }
 
@@ -27,7 +28,7 @@ async function owner() {
 async function setCity(fd: FormData) {
   'use server'
   await owner()
-  await (await mine()).from('staff').update({ city: String(fd.get('city') ?? '').trim().slice(0, 60) || null }).eq('id', String(fd.get('id')))
+  await saved((await mine()).from('staff').update({ city: String(fd.get('city') ?? '').trim().slice(0, 60) || null }).eq('id', String(fd.get('id'))), 'staff update')
   revalidatePath('/team')
 }
 

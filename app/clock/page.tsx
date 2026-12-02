@@ -7,6 +7,7 @@ import { me, isManager, one } from '@/lib/db'
 import { chicagoToISO, fmtShort } from '@/lib/readiness'
 import { GeoForm, Elapsed, LiveClock } from '@/components/GeoForm'
 import { Status } from '@/components/ui'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Clock in / out' }
 
@@ -44,7 +45,7 @@ async function useShiftEnd(fd: FormData) {
   const id = String(fd.get('id'))
   const { data: e } = await sb.from('time_entries').select('shifts(ends_at)').eq('id', id).single()
   const end = (e as any)?.shifts?.ends_at
-  if (end) await sb.from('time_entries').update({ clock_out: end, edit_reason: 'Closed at the scheduled end time' }).eq('id', id).is('clock_out', null)
+  if (end) await saved(sb.from('time_entries').update({ clock_out: end, edit_reason: 'Closed at the scheduled end time' }).eq('id', id).is('clock_out', null), 'time_entries update')
   revalidatePath('/clock')
 }
 

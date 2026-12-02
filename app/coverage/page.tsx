@@ -7,6 +7,7 @@ import { chicagoToISO } from '@/lib/readiness'
 import { notifyAssigned } from '@/lib/agent'
 import { cancelVisit } from '@/lib/visits'
 import { dkey, dlabel, tm, entriesFor, visitState } from '@/lib/ops'
+import { saved } from '@/lib/saved'
 
 export const metadata = { title: 'Coverage' }
 
@@ -43,7 +44,7 @@ async function assign(fd: FormData) {
   const { data: s } = await sb.from('shifts').select('starts_at,ends_at,staff_id').eq('id', id).single()
   if (!s) back('That visit no longer exists.')
   const e = await ok(sb, staff, s!.starts_at, s!.ends_at, id); if (e) back(e)
-  await sb.from('shifts').update({ staff_id: staff }).eq('id', id)
+  await saved(sb.from('shifts').update({ staff_id: staff }).eq('id', id), 'shifts update')
   await (await mine()).from('undo_log').insert({ kind: 'shift_reassigned', shift_id: id, data: { from: s!.staff_id, to: staff } })
   await notifyAssigned((await mine()), id, staff)
   revalidatePath('/coverage'); back(undefined, 'Caregiver assigned and told. The visit moved to Upcoming visits.')
@@ -56,7 +57,7 @@ async function edit(fd: FormData) {
   if (Date.parse(ends) <= Date.parse(starts)) back('The end must be after the start.')
   const { data: s } = await sb.from('shifts').select('staff_id').eq('id', id).single()
   if (s?.staff_id) { const e = await ok(sb, s.staff_id, starts, ends, id); if (e) back(e) }
-  await sb.from('shifts').update({ starts_at: starts, ends_at: ends }).eq('id', id)
+  await saved(sb.from('shifts').update({ starts_at: starts, ends_at: ends }).eq('id', id), 'shifts update')
   revalidatePath('/coverage'); back(undefined, 'Visit times updated.')
 }
 
@@ -87,7 +88,7 @@ async function undo(fd: FormData) {
     if (!s) back('That visit no longer exists.')
     if (s!.staff_id !== d.to) back('The visit has changed again since, so this cannot be undone.')
     const free = d.from && !(await ok(sb, d.from, s!.starts_at, s!.ends_at, u!.shift_id))
-    await a.from('shifts').update({ staff_id: free ? d.from : null }).eq('id', u!.shift_id)
+    await saved(a.from('shifts').update({ staff_id: free ? d.from : null }).eq('id', u!.shift_id), 'shifts update')
     if (free) await notifyAssigned(a, u!.shift_id, d.from)
   }
   await a.from('undo_log').update({ done_at: new Date().toISOString() }).eq('id', u!.id)
